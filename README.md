@@ -1,6 +1,6 @@
 # PDF Proof
 
-PDF Proof is an early local PDF inspection preview described in [the build plan](PDF_Proof_Build_Plan.md). It provides a CLI with partial privacy and accessibility checks and offline reports. It is not yet a complete release checker: policy thresholds, veraPDF integration, reading-order comparison and other coverage remain unfinished.
+PDF Proof is an early local PDF inspection preview described in [the build plan](PDF_Proof_Build_Plan.md). It provides a CLI with partial privacy and accessibility checks and offline reports. It is not yet a complete release checker: policy thresholds, general reading-order comparison and other coverage remain unfinished.
 
 ## Run
 
@@ -43,7 +43,7 @@ Pass `--html report.html` alongside `--out report.json` for a self-contained off
 
 The inventory counts page link annotations and flags embedded-file name-tree presence; it does not inspect link destinations or embedded-file contents. Pages with no extractable native text are listed with `no_native_text_ocr_disabled` in JSON and HTML. This includes blank pages as well as possible scans, and does not prove that a page is image-only. OCR is not implemented.
 
-The accessibility preview reports a missing or empty document language and the absence of a structure-tree entry as document-level review findings. Presence alone does not establish that a language value or tag tree is valid. These are PDF Proof's own preliminary checks, not veraPDF rule results or PDF/UA validation; veraPDF integration, reading-order comparison, and accessibility coverage remain incomplete.
+The accessibility preview reports a missing or empty document language and the absence of a structure-tree entry as document-level review findings. Presence alone does not establish that a language value or tag tree is valid. These are PDF Proof's own preliminary checks, not veraPDF rule results or PDF/UA validation; general reading-order comparison and accessibility coverage remain incomplete.
 
 For exact native page-text matches, findings may include `bounds`: one normalized bounding box per occurrence in displayed page coordinates (top-left origin, clipped to the visible page). Bounds are omitted for normalized matching and are null if location extraction fails, disagrees with the match count, or exceeds 100 occurrences on a page. These rectangles locate extracted text; they do not by themselves prove that an overlay exists or obscures the text.
 
@@ -53,4 +53,7 @@ To build a wheel, run `python -m pip install build` and `python -m build --wheel
 
 For a supervised local evaluation, see the [private pilot runbook](docs/private-pilot.md). The pilot workflow remains a preview; its experimental baseline comparison does not cover general PDFs or full accessibility checks.
 
-For an experimental reading-order comparison, provide an already reviewer-approved PDF with `--checks accessibility --baseline approved.pdf`. The PDF itself is used as the baseline; no approval or baseline file is generated automatically. Only flat tag trees with direct page MCIDs and simple `Tj` text are supported. Changed text or order generates a review item with page/MCID references and no paragraph text. An unsupported structure or unreadable baseline reports `unresolved_tag_mapping_or_baseline`; it does not mean the order is unchanged. Duplicate text, legitimate revisions and complex content can make alignment ambiguous. veraPDF integration and full reading-order mapping are still incomplete, and exit code remains 2.
+For an experimental reading-order comparison, provide an already reviewer-approved PDF with `--checks accessibility --baseline approved.pdf`. The PDF itself is used as the baseline; no approval or baseline file is generated automatically. Only flat tag trees with direct page MCIDs and simple `Tj` text are supported. Changed text or order generates a review item with page/MCID references and no paragraph text. An unsupported structure or unreadable baseline reports `unresolved_tag_mapping_or_baseline`; it does not mean the order is unchanged. Duplicate text, legitimate revisions and complex content can make alignment ambiguous. Full reading-order mapping is still incomplete, and exit code remains 2.
+
+
+Optional machine validation: install veraPDF **1.30.4** separately, then supply `--checks accessibility --verapdf /path/to/verapdf` (on Windows, supply the installed executable or launcher path). PDF Proof requests its PDF/UA-1 profile and retains rule identifiers and failed-check counts, without copying validator descriptions or document content. A missing validator, timeout, wrong version, malformed output, or unexpected profile is reported as a failed validator stage. Overall accessibility coverage remains partial: machine checks do not replace human review or complete reading-order mapping, and the CLI continues to exit 2. The default timeout applies separately to the inventory worker and validator. veraPDF is a separately installed dependency with its own license; consult [veraPDF documentation](https://docs.verapdf.org/).
