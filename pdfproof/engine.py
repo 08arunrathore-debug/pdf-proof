@@ -10,6 +10,7 @@ import pypdfium2 as pdfium
 from .object_fields import object_strings
 from .matching import counts
 from .discovery import ContactDiscovery
+from .accessibility import structure_findings
 
 
 def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
@@ -33,6 +34,8 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                          'language_present': bool(root.get('/Lang')),
                          'attachments_present': bool(root.get('/Names', {}).get('/EmbeddedFiles')),
                          'bookmarks_present': '/Outlines' in root}
+            if 'accessibility' in checks:
+                findings.extend(structure_findings(inventory))
             inventory['link_annotations'] = sum(
                 1 for page in pdf.pages for annotation in page.obj.get('/Annots', [])
                 if annotation.get('/Subtype') == pikepdf.Name.Link)
@@ -98,7 +101,7 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', timeout=30, max_
     result['file'] = str(path)
     result['coverage'] = {
         name: {'status': ('failed' if 'error' in result else 'partial') if name in checks else 'skipped',
-               'reason': (result.get('error', 'analyzer_not_implemented') if name in checks else 'not_requested')}
+               'reason': (result.get('error', 'validation_and_reading_order_not_implemented' if name == 'accessibility' else 'inspection_incomplete') if name in checks else 'not_requested')}
         for name in ('privacy', 'accessibility')
     }
     result.setdefault('findings', [])
