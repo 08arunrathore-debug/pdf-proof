@@ -44,3 +44,5 @@ The inventory counts page link annotations and flags embedded-file name-tree pre
 The accessibility preview reports a missing or empty document language and the absence of a structure-tree entry as document-level review findings. Presence alone does not establish that a language value or tag tree is valid. These are PDF Proof's own preliminary checks, not veraPDF rule results or PDF/UA validation; veraPDF integration, reading-order comparison, and accessibility coverage remain incomplete.
 
 For exact native page-text matches, findings may include `bounds`: one normalized bounding box per occurrence in displayed page coordinates (top-left origin, clipped to the visible page). Bounds are omitted for normalized matching and are null if location extraction fails, disagrees with the match count, or exceeds 100 occurrences on a page. These rectangles locate extracted text; they do not by themselves prove that an overlay exists or obscures the text.
+
+For a supervised local evaluation, see the [private pilot runbook](docs/private-pilot.md). The pilot workflow is a preview and cannot yet validate the planned baseline or full accessibility checks.
