@@ -24,3 +24,9 @@ The fixture generator rewrites the synthetic PDFs in `fixtures/`. The [manifest]
 - Phase 0 buyer interviews and human review require participants and have not been performed.
 
 The coordinate spike in `spike/geometry.py` maps PDF user-space rectangles through a crop box and clockwise page rotation to normalized displayed coordinates. Tests compare all four rotations against actual PDFium-rendered pixels. This establishes the transform for simple page content; text extraction on more complex pages still needs integration and validation. A synthetic nested form XObject is explicitly rejected by the narrow structure probe; resolving nested content remains future work.
+
+## Shared engine preview
+
+After installation, run `pdfproof check fixtures/ --checks privacy --out report.json` to inventory a file or a directory. Each PDF runs in a separate process with a 30-second default timeout, a 100 MiB file limit and a 1,000-page limit. The JSON includes a SHA-256 fingerprint, basic object presence and coverage for both modules. A malformed PDF does not prevent subsequent files from being inventoried. Output is written via a temporary file and replaced atomically.
+
+This preview does not inspect privacy or accessibility yet: requested modules are marked partial (or failed when inventory fails), unrequested modules are marked skipped, and the command returns exit code 2. Inventory presence does not imply that object contents were inspected. Limits are provisional and not measured pilot defaults; process separation is not a security sandbox. Folder inspection is nonrecursive.
