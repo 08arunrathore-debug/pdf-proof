@@ -14,6 +14,8 @@ def render_html(report):
         parts.append(f'<p>SHA-256: <code>{e(doc.get("sha256", "unavailable"))}</code></p>')
         if 'error' in doc:
             parts.append(f'<p class="failed">Inspection error: {e(doc["error"])}</p>')
+        if doc.get('verapdf'):
+            parts.append(f'<p>veraPDF: {e(doc["verapdf"]["status"])} ({e(doc["verapdf"].get("reason", doc["verapdf"].get("profile", "")))})</p>')
         if doc.get('reading_order') and doc['reading_order']['status'] != 'not_requested':
             parts.append(f'<p>Reading-order comparison: {e(doc["reading_order"]["status"])}</p>')
         parts.append('<h3>Coverage</h3><table><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>')
