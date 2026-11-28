@@ -284,3 +284,19 @@ def test_tagged_language_fixture_has_no_structure_preview_findings(tmp_path):
                              '--checks', 'accessibility', '--out', str(output)], capture_output=True)
     assert result.returncode == 2
     assert not json.loads(output.read_text())['documents'][0]['findings']
+
+
+def test_exact_page_match_has_normalized_bounds(tmp_path):
+    from spike.fixtures import SECRET, generate
+
+    generate(tmp_path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text(SECRET, encoding='utf-8')
+    report = tmp_path / 'report.json'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'defective.pdf'),
+                    '--checks', 'privacy', '--terms', str(terms), '--out', str(report)], capture_output=True)
+    finding = next(f for f in json.loads(report.read_text())['documents'][0]['findings'] if f['source'] == 'page_text')
+    assert len(finding['bounds']) == 1
+    x0, y0, x1, y1 = finding['bounds'][0]
+    assert 0.10 < x0 < x1 < 0.37 and 0.16 < y0 < y1 < 0.21
+    assert SECRET not in report.read_text()
