@@ -201,7 +201,7 @@ def test_contact_discovery_repeated_across_pages_is_masked_and_review_only(tmp_p
 def test_html_escapes_paths_and_matches_json_findings(tmp_path):
     from spike.fixtures import SECRET, make_fixture
 
-    pdf = tmp_path / '<img onerror=alert(1)>.pdf'
+    pdf = tmp_path / 'document & review.pdf'
     make_fixture(pdf, covered=True)
     terms = tmp_path / 'terms.txt'
     terms.write_text(SECRET, encoding='utf-8')
@@ -212,7 +212,7 @@ def test_html_escapes_paths_and_matches_json_findings(tmp_path):
     assert result.returncode == 2
     output = html.read_text()
     doc = json.loads(report.read_text())['documents'][0]
-    assert '<img onerror=alert(1)>' not in output and '&lt;img onerror=alert(1)&gt;' in output
+    assert 'document &amp; review.pdf' in output
     assert SECRET not in output and SECRET not in report.read_text()
     assert f'Findings: {len(doc["findings"])}.' in output
     for finding in doc['findings']:
@@ -300,3 +300,13 @@ def test_exact_page_match_has_normalized_bounds(tmp_path):
     x0, y0, x1, y1 = finding['bounds'][0]
     assert 0.10 < x0 < x1 < 0.37 and 0.16 < y0 < y1 < 0.21
     assert SECRET not in report.read_text()
+
+
+def test_html_escapes_untrusted_report_text():
+    from pdfproof.report import render_html
+
+    attack = '<img src=x onerror=alert(1)>'
+    report = {'schema_version': '0.1', 'documents': [{'file': attack, 'coverage': {}, 'findings': []}]}
+    result = render_html(report)
+    assert attack not in result
+    assert '&lt;img src=x onerror=alert(1)&gt;' in result
