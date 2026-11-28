@@ -8,6 +8,19 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
     visited = set()
     nodes = 0
 
+    def value_strings(value, source, page, depth=0):
+        nonlocal nodes
+        nodes += 1
+        if nodes > max_nodes or depth > max_depth:
+            raise ValueError('field traversal limit')
+        if isinstance(value, pikepdf.String):
+            yield (source, page, str(value))
+        elif isinstance(value, pikepdf.Name):
+            yield (source, page, str(value)[1:])
+        elif isinstance(value, pikepdf.Array):
+            for item in value:
+                yield from value_strings(item, source, page, depth + 1)
+
     def walk(obj, source, keys, depth=0):
         nonlocal nodes
         nodes += 1
@@ -24,8 +37,8 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
                 visited.add(identity)
             for key in keys:
                 value = obj.get(key)
-                if isinstance(value, pikepdf.String):
-                    yield (source, None, str(value))
+                if value is not None:
+                    yield from value_strings(value, source, None, depth + 1)
             for key in ('/K', '/Kids'):
                 child = obj.get(key)
                 if child is not None:
@@ -36,9 +49,11 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
             yield ('document_info', None, str(value))
     for page_number, page in enumerate(pdf.pages, 1):
         for annotation in page.obj.get('/Annots', []):
-            value = annotation.get('/Contents')
-            if isinstance(value, pikepdf.String):
-                yield ('annotation_contents', page_number, str(value))
+            for key, source in (('/Contents', 'annotation_contents'), ('/T', 'annotation_author'),
+                                ('/Subj', 'annotation_subject'), ('/RC', 'annotation_rich_text')):
+                value = annotation.get(key)
+                if value is not None:
+                    yield from value_strings(value, source, page_number)
     metadata = pdf.Root.get('/Metadata')
     if metadata is not None:
         data = metadata.read_bytes()
