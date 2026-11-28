@@ -32,40 +32,100 @@ def locate_term(path: Path, term: str) -> list[dict]:
     return results
 
 
-def tagged_sequence(path: Path) -> list[dict]:
-    """Resolve direct page MCIDs with simple Tj text; reject unsupported structures."""
+def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64) -> list[dict]:
+    """Resolve nested structure elements with direct page MCIDs and simple text.
+
+    Form content references, nested MCIDs, and replacement text are rejected to
+    avoid silently treating an incomplete mapping as a complete sequence.
+    """
     with pikepdf.open(path) as pdf:
         pages = {page.obj.objgen: i + 1 for i, page in enumerate(pdf.pages)}
         blocks = {}
+        nodes = 0
         for page in pdf.pages:
-            current = None
+            stack = []
             for operands, operator in pikepdf.parse_content_stream(page):
+                nodes += 1
+                if nodes > max_nodes:
+                    raise ValueError('content limit')
                 op = str(operator)
-                if op == 'BDC':
-                    if current is not None or len(operands) != 2 or not isinstance(operands[1], pikepdf.Dictionary) or '/MCID' not in operands[1]:
-                        raise ValueError('unsupported marked-content nesting or properties')
-                    current = int(operands[1].MCID)
+                if op in ('BDC', 'BMC'):
+                    current = stack[-1] if stack else None
+                    if op == 'BDC':
+                        if len(operands) != 2:
+                            raise ValueError('invalid marked content')
+                        properties = operands[1]
+                        if isinstance(properties, pikepdf.Name):
+                            resources = page.obj.get('/Resources', {})
+                            properties = resources.get('/Properties', {}).get(str(properties))
+                        if not isinstance(properties, pikepdf.Dictionary):
+                            raise ValueError('unresolved marked-content properties')
+                        if properties.get('/ActualText') is not None:
+                            raise ValueError('unsupported replacement text')
+                        if '/MCID' in properties:
+                            if current is not None:
+                                raise ValueError('nested MCIDs are unsupported')
+                            current = int(properties.MCID)
+                    stack.append(current)
+                    if len(stack) > max_depth:
+                        raise ValueError('marked content depth limit')
                 elif op == 'EMC':
-                    current = None
-                elif op == 'Tj' and current is not None:
-                    key = (page.obj.objgen, current)
-                    blocks[key] = blocks.get(key, '') + str(operands[0])
-                elif op in ('TJ', "'", '"', 'Do') and current is not None:
-                    raise ValueError('unsupported text or nested content operator')
-        result = []
+                    if not stack:
+                        raise ValueError('unbalanced marked content')
+                    stack.pop()
+                elif stack and stack[-1] is not None:
+                    key = (page.obj.objgen, stack[-1])
+                    if op in ('Tj', "'", '"'):
+                        blocks[key] = blocks.get(key, '') + str(operands[-1])
+                    elif op == 'TJ':
+                        blocks[key] = blocks.get(key, '') + ''.join(str(x) for x in operands[0] if isinstance(x, pikepdf.String))
+                    elif op == 'Do':
+                        raise ValueError('unsupported nested content')
+            if stack:
+                raise ValueError('unbalanced marked content')
         root = pdf.Root.get('/StructTreeRoot')
         if root is None:
             raise ValueError('missing structure tree')
-        kids = root.get('/K', [])
-        if not isinstance(kids, pikepdf.Array):
-            kids = [kids]
-        for element in kids:
-            page = element.get('/Pg')
-            mcid = element.get('/K')
-            if page is None or not isinstance(mcid, int):
+        result = []
+        visited = set()
+        used = set()
+
+        def visit(node, inherited_page=None, depth=0):
+            nonlocal nodes
+            nodes += 1
+            if nodes > max_nodes or depth > max_depth:
+                raise ValueError('structure traversal limit')
+            if isinstance(node, pikepdf.Array):
+                for child in node:
+                    visit(child, inherited_page, depth + 1)
+            elif isinstance(node, int):
+                if inherited_page is None:
+                    raise ValueError('missing page for MCID')
+                key = (inherited_page.objgen, node)
+                if key not in blocks or key[0] not in pages or key in used:
+                    raise ValueError('unresolved or duplicate marked content')
+                used.add(key)
+                result.append({'page': pages[key[0]], 'mcid': node, 'text': blocks[key]})
+            elif isinstance(node, pikepdf.Dictionary):
+                identity = node.objgen
+                if identity != (0, 0):
+                    if identity in visited:
+                        raise ValueError('cyclic or repeated structure element')
+                    visited.add(identity)
+                if node.get('/ActualText') is not None or node.get('/Stm') is not None:
+                    raise ValueError('unsupported replacement text or content stream')
+                page = node.get('/Pg', inherited_page)
+                if node.get('/Type') == pikepdf.Name.MCR:
+                    mcid = node.get('/MCID')
+                    if not isinstance(mcid, int):
+                        raise ValueError('invalid marked content reference')
+                    visit(mcid, page, depth + 1)
+                else:
+                    child = node.get('/K')
+                    if child is not None:
+                        visit(child, page, depth + 1)
+            else:
                 raise ValueError('unsupported structure element')
-            key = (page.objgen, mcid)
-            if key not in blocks or page.objgen not in pages:
-                raise ValueError('unresolved marked content')
-            result.append({'page': pages[page.objgen], 'mcid': mcid, 'text': blocks[key]})
+
+        visit(root)
         return result

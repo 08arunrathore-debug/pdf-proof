@@ -54,3 +54,22 @@ def test_nested_form_content_is_reported_as_unsupported(tmp_path):
         pdf.save(nested)
     with pytest.raises(ValueError, match='nested content'):
         tagged_sequence(nested)
+
+
+def test_nested_structure_with_text_array_preserves_order(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'nested-structure.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        root = pdf.Root.StructTreeRoot
+        old_children = root.K
+        section = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.StructElem, S=pikepdf.Name.Sect,
+                                                        P=root, K=old_children))
+        for child in old_children:
+            child.P = section
+        root.K = pikepdf.Array([section])
+        pdf.pages[0].obj.Contents = pdf.make_stream(
+            b'/P <</MCID 0>> BDC BT /F1 12 Tf 72 700 Td [(First) -20 ( paragraph)] TJ ET EMC\n'
+            b'/P <</MCID 1>> BDC BT /F1 12 Tf 330 700 Td (Second paragraph) Tj ET EMC')
+        pdf.save(path)
+    assert [item['text'] for item in tagged_sequence(path)] == ['First paragraph', 'Second paragraph']

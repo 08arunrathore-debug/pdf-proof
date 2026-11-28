@@ -9,6 +9,8 @@ def render_html(report):
              '<title>PDF Proof report</title><style>body{font:16px system-ui,sans-serif;max-width:75rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#172033}table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{border:1px solid #aab4c2;padding:.4rem;text-align:left;vertical-align:top}th{background:#edf2f7}code{overflow-wrap:anywhere}.partial,.failed{font-weight:bold;color:#8a3200}</style></head><body>',
              '<h1>PDF Proof report</h1>',
              f'<p>Schema version: {e(report["schema_version"])}. Findings: {sum(len(d["findings"]) for d in report["documents"])}.</p>']
+    if 'policy' in report:
+        parts.append(f'<p>Policy: {e(report["policy"]["status"])}; threshold: {e(report["policy"]["threshold"])}; blocking findings: {e(report["policy"]["blocking_findings"])}.</p>')
     for doc in report['documents']:
         parts.append(f'<section><h2>{e(doc["file"])}</h2>')
         parts.append(f'<p>SHA-256: <code>{e(doc.get("sha256", "unavailable"))}</code></p>')
@@ -17,13 +19,17 @@ def render_html(report):
         if doc.get('verapdf'):
             parts.append(f'<p>veraPDF: {e(doc["verapdf"]["status"])} ({e(doc["verapdf"].get("reason", doc["verapdf"].get("profile", "")))})</p>')
         if doc.get('reading_order') and doc['reading_order']['status'] != 'not_requested':
-            parts.append(f'<p>Reading-order comparison: {e(doc["reading_order"]["status"])}</p>')
+            parts.append(f'<p>Reading-order comparison: {e(doc["reading_order"]["status"])}; approval: {e(doc["reading_order"].get("approval", "not_verified"))}</p>')
+            if doc['reading_order'].get('sequence'):
+                parts.append(f'<p>Tagged sequence (page / MCID): {e(doc["reading_order"]["sequence"])}</p>')
         if 'inventory' in doc:
             inventory = doc['inventory']
             parts.append(f'<p>Embedded-file references by source: {e(inventory.get("embedded_references_by_source", {}))}; contents inspected: {e(inventory.get("embedded_file_contents_inspected", False))}.</p>')
         parts.append('<h3>Coverage</h3><table><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>')
         for name, coverage in doc['coverage'].items():
             parts.append(f'<tr><td>{e(name)}</td><td>{e(coverage["status"])}</td><td>{e(coverage["reason"])}</td></tr>')
+            for stage, detail in coverage.get('stages', {}).items():
+                parts.append(f'<tr><td>{e(name)} / {e(stage)}</td><td>{e(detail["status"])}</td><td>{e(detail["reason"])}</td></tr>')
         parts.append('</tbody></table>')
         if doc.get('page_coverage'):
             parts.append('<h3>Page coverage</h3><ul>')
