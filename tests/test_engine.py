@@ -367,3 +367,29 @@ def test_xmp_and_nested_form_actualtext_are_inspected(tmp_path):
     findings = json.loads(data)['documents'][0]['findings']
     assert any(f['source'] == 'xmp_metadata' and f['term_index'] == 1 for f in findings)
     assert any(f['source'] == 'marked_content_actual_text' and f['term_index'] == 2 and f['page'] == 1 for f in findings)
+
+
+def test_annotation_metadata_and_array_form_values_are_masked(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    values = ['author-token-893', 'subject-token-342', 'choice-token-778']
+    pdf_path = tmp_path / 'fields.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Annots = pikepdf.Array([pdf.make_indirect(pikepdf.Dictionary(
+            Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Text, Rect=pikepdf.Array([0, 0, 10, 10]),
+            T=pikepdf.String(values[0]), Subj=pikepdf.String(values[1])))])
+        pdf.Root.AcroForm = pikepdf.Dictionary(Fields=pikepdf.Array([pdf.make_indirect(pikepdf.Dictionary(
+            FT=pikepdf.Name.Ch, V=pikepdf.Array([pikepdf.String(values[2])]))) ]))
+        pdf.save(pdf_path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('\n'.join(values), encoding='utf-8')
+    output = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(pdf_path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(output)], capture_output=True)
+    assert result.returncode == 2
+    text = output.read_text()
+    assert all(value not in text and value.encode() not in result.stderr for value in values)
+    findings = json.loads(text)['documents'][0]['findings']
+    for source, index in [('annotation_author', 1), ('annotation_subject', 2), ('form_value', 3)]:
+        assert any(f['source'] == source and f['term_index'] == index for f in findings)
