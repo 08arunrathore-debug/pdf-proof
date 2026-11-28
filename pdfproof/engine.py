@@ -8,9 +8,10 @@ import pikepdf
 import pypdfium2 as pdfium
 
 from .object_fields import object_strings
+from .matching import counts
 
 
-def _inventory(path, max_bytes, max_pages, checks, terms, output):
+def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
     try:
         file = Path(path)
         if file.stat().st_size > max_bytes:
@@ -33,13 +34,12 @@ def _inventory(path, max_bytes, max_pages, checks, terms, output):
                          'bookmarks_present': '/Outlines' in root}
             if 'privacy' in checks and terms:
                 for source, page_number, text in object_strings(pdf):
-                    for term_index, term in enumerate(terms, 1):
-                        count = text.count(term)
+                    for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                         if count:
                             findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
                                              'result_type': 'confirmed_match', 'severity': 'high',
                                              'source': source, 'page': page_number,
-                                             'term_index': term_index, 'count': count,
+                                             'term_index': term_index, 'count': count, 'match_mode': match_mode,
                                              'description': 'A supplied term was found in a PDF field.',
                                              'action': 'Remove the sensitive content in the source document and export again.'})
         if 'privacy' in checks and terms:
@@ -50,13 +50,12 @@ def _inventory(path, max_bytes, max_pages, checks, terms, output):
                     text_page = page.get_textpage()
                     try:
                         text = text_page.get_text_range()
-                        for term_index, term in enumerate(terms, 1):
-                            count = text.count(term)
+                        for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                             if count:
                                 findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
                                                  'result_type': 'confirmed_match', 'severity': 'high',
                                                  'source': 'page_text', 'page': page_index + 1,
-                                                 'term_index': term_index, 'count': count,
+                                                 'term_index': term_index, 'count': count, 'match_mode': match_mode,
                                                  'description': 'A supplied term was found in page text.',
                                                  'action': 'Remove the sensitive content in the source document and export again.'})
                     finally:
@@ -70,10 +69,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, output):
         output.put({'error': 'unreadable_or_invalid_pdf'})
 
 
-def inspect_file(path, checks, *, terms=(), timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
+def inspect_file(path, checks, *, terms=(), match_mode='exact', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
     ctx = multiprocessing.get_context('spawn')
     output = ctx.Queue(maxsize=1)
-    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, output))
+    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, match_mode, output))
     process.start()
     try:
         result = output.get(timeout=timeout)
