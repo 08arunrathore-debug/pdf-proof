@@ -1,10 +1,10 @@
-# PDF Proof: feasibility spike
+# PDF Proof
 
-This repository starts the fixture and feasibility phase described in [the build plan](PDF_Proof_Build_Plan.md). It is not yet a release checker: it does not produce a report or implement the planned CLI, policy, worker isolation, veraPDF integration, or complete privacy and accessibility checks.
+PDF Proof is an early local PDF inspection preview described in [the build plan](PDF_Proof_Build_Plan.md). It provides a CLI with partial privacy and accessibility checks and offline reports. It is not yet a complete release checker: policy thresholds, veraPDF integration, reading-order comparison and other coverage remain unfinished.
 
 ## Run
 
-Requires Python 3.10 or newer and pip. From the repository root:
+Requires Python 3.11 or newer and pip. From the repository root on Linux or macOS:
 
 ```sh
 python -m venv .venv
@@ -14,13 +14,15 @@ python -m spike.fixtures
 python -m pytest -q
 ```
 
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1` instead of the activation command above.
+
 The fixture generator rewrites the synthetic PDFs in `fixtures/`. The [manifest](fixtures/manifest.json) labels the expected outcomes. The synthetic identifier is intentionally public test data, not a real secret. The tests verify that the covered identifier remains extractable and localized, that swapping tags changes the extracted sequence, and that the separate order-only pair renders identically.
 
 ## Findings and limits
 
 - PDFium returns character bounds in PDF page coordinates for the simple, unrotated fixture. The rectangle is painted after the identifier; the test demonstrates extraction and a location within the rectangle, not general overlay detection or proof of visual coverage.
 - The structure probe resolves direct page references and integer MCIDs containing simple `Tj` text. The two columns in the fixture use a simple flat structure. It raises an error for several unsupported mappings, including nested marked content, external property dictionaries, text arrays and form XObjects encountered inside marked content. It is not a complete parser and must not be used to claim accessibility coverage.
-- Rotated and cropped page transforms, nested content references, ActualText, other extraction sources, cycles and bounded traversal remain to be investigated. No PDF/UA conformance claim is made for these hand-built fixtures.
+- Complex nested content references and additional extraction sources remain to be investigated. No PDF/UA conformance claim is made for these hand-built fixtures.
 - Phase 0 buyer interviews and human review require participants and have not been performed.
 
 The coordinate spike in `spike/geometry.py` maps PDF user-space rectangles through a crop box and clockwise page rotation to normalized displayed coordinates. Tests compare all four rotations against actual PDFium-rendered pixels. This establishes the transform for simple page content; text extraction on more complex pages still needs integration and validation. A synthetic nested form XObject is explicitly rejected by the narrow structure probe; resolving nested content remains future work.
@@ -29,7 +31,7 @@ The coordinate spike in `spike/geometry.py` maps PDF user-space rectangles throu
 
 After installation, run `pdfproof check fixtures/ --checks privacy --out report.json` to inventory a file or a directory. Each PDF runs in a separate process with a 30-second default timeout, a 100 MiB file limit and a 1,000-page limit. The JSON includes a SHA-256 fingerprint, basic object presence and coverage for both modules. A malformed PDF does not prevent subsequent files from being inventoried. Output is written via a temporary file and replaced atomically.
 
-This preview does not inspect privacy or accessibility yet: requested modules are marked partial (or failed when inventory fails), unrequested modules are marked skipped, and the command returns exit code 2. Inventory presence does not imply that object contents were inspected. Limits are provisional and not measured pilot defaults; process separation is not a security sandbox. Folder inspection is nonrecursive.
+The preview performs the limited checks described below: requested modules are marked partial (or failed when inventory fails), unrequested modules are marked skipped, and the command returns exit code 2. Inventory presence does not imply that object contents were inspected. Limits are provisional and not measured pilot defaults; process separation is not a security sandbox. Folder inspection is nonrecursive.
 
 The privacy preview accepts `--terms terms.txt` with one case-sensitive exact term per UTF-8 line (up to 1 MiB and 1,000 distinct terms). It reports counts by page and term index without including term values. This checks native page text, document information strings, annotation contents, selected form values, ActualText on reachable structure elements, and page-level marked-content ActualText in inline or named property dictionaries. XMP metadata, ActualText in nested form XObjects, other annotation and form fields and image text are not yet covered. Object traversal is bounded and errors fail the inspection. Privacy coverage therefore remains partial even if no match is found, and the exit status remains 2. Keep the terms file private and avoid putting sensitive values in input or output filenames.
 
@@ -44,3 +46,7 @@ The inventory counts page link annotations and flags embedded-file name-tree pre
 The accessibility preview reports a missing or empty document language and the absence of a structure-tree entry as document-level review findings. Presence alone does not establish that a language value or tag tree is valid. These are PDF Proof's own preliminary checks, not veraPDF rule results or PDF/UA validation; veraPDF integration, reading-order comparison, and accessibility coverage remain incomplete.
 
 For exact native page-text matches, findings may include `bounds`: one normalized bounding box per occurrence in displayed page coordinates (top-left origin, clipped to the visible page). Bounds are omitted for normalized matching and are null if location extraction fails, disagrees with the match count, or exceeds 100 occurrences on a page. These rectangles locate extracted text; they do not by themselves prove that an overlay exists or obscures the text.
+
+## Build and installation checks
+
+To build a wheel, run `python -m pip install build` and `python -m build --wheel`. `python scripts/smoke_wheel.py` installs the wheel into a fresh temporary environment and exercises the installed command and both report formats. The CI workflow runs the test suite and this smoke check on Linux and Windows with Python 3.11 and 3.13. Dependency downloads are needed for installation; running the checks themselves does not require a network connection. At this preview stage, exit code 2 means coverage is incomplete even if a report was produced, so it cannot yet provide the planned passing CI release gate.
