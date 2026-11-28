@@ -33,3 +33,24 @@ def test_order_change_has_identical_render(tmp_path):
         pdf.close()
     assert images[0] == images[1]
     assert tagged_sequence(tmp_path / 'approved.pdf') != tagged_sequence(tmp_path / 'order-swapped.pdf')
+
+
+def test_nested_form_content_is_reported_as_unsupported(tmp_path):
+    import pikepdf
+    import pytest
+
+    generate(tmp_path)
+    source = tmp_path / 'approved.pdf'
+    nested = tmp_path / 'nested.pdf'
+    with pikepdf.open(source) as pdf:
+        page = pdf.pages[0]
+        form = pdf.make_stream(b'BT /F1 12 Tf 0 0 Td (Nested text) Tj ET')
+        form.Type = pikepdf.Name.XObject
+        form.Subtype = pikepdf.Name.Form
+        form.BBox = pikepdf.Array([0, 0, 100, 100])
+        form.Resources = page.obj.Resources
+        page.obj.Resources.XObject = pikepdf.Dictionary(Fm=form)
+        page.obj.Contents = pdf.make_stream(b'/P <</MCID 0>> BDC /Fm Do EMC')
+        pdf.save(nested)
+    with pytest.raises(ValueError, match='nested content'):
+        tagged_sequence(nested)
