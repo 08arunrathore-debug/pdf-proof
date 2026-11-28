@@ -14,6 +14,7 @@ def main(argv=None):
     check = sub.add_parser('check', help='inventory PDFs and record inspection coverage')
     check.add_argument('input', type=Path)
     check.add_argument('--checks', default='privacy,accessibility')
+    check.add_argument('--terms', type=Path, help='UTF-8 file with one exact term per line')
     check.add_argument('--out', type=Path, required=True, help='JSON output path')
     check.add_argument('--timeout', type=float, default=30)
     args = parser.parse_args(argv)
@@ -33,7 +34,23 @@ def main(argv=None):
     # Never replace an input document, even when the output has a misleading suffix.
     if any(args.out.resolve() == p.resolve() or (args.out.exists() and os.path.samefile(args.out, p)) for p in files):
         parser.error('output must not overwrite an input file')
-    documents = [inspect_file(p, checks, timeout=args.timeout) for p in files]
+    terms = []
+    if args.terms:
+        if args.out.resolve() == args.terms.resolve() or (args.out.exists() and args.terms.exists() and os.path.samefile(args.out, args.terms)):
+            parser.error('output must not overwrite the terms file')
+        if 'privacy' not in checks:
+            parser.error('--terms requires the privacy check')
+        try:
+            if args.terms.stat().st_size > 1024 * 1024:
+                parser.error('terms file exceeds the 1 MiB limit')
+            terms = list(dict.fromkeys(line for line in args.terms.read_text(encoding='utf-8').splitlines() if line))
+        except (OSError, UnicodeError):
+            parser.error('unable to read the UTF-8 terms file')
+        if len(terms) > 1000:
+            parser.error('terms file exceeds the 1000-term limit')
+        if not terms:
+            parser.error('terms file must contain at least one nonempty term')
+    documents = [inspect_file(p, checks, terms=terms, timeout=args.timeout) for p in files]
     report = {'schema_version': '0.1', 'documents': documents}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     temp_name = None
