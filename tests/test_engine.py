@@ -310,3 +310,31 @@ def test_html_escapes_untrusted_report_text():
     result = render_html(report)
     assert attack not in result
     assert '&lt;img src=x onerror=alert(1)&gt;' in result
+
+
+def test_reading_order_baseline_detects_swapped_tags_without_text_leak(tmp_path):
+    generate(tmp_path)
+    report = tmp_path / 'out.json'
+    command = [sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'order-swapped.pdf'),
+               '--checks', 'accessibility', '--baseline', str(tmp_path / 'approved.pdf'), '--out', str(report)]
+    result = subprocess.run(command, capture_output=True)
+    assert result.returncode == 2
+    data = report.read_text()
+    assert 'First paragraph' not in data and 'Second paragraph' not in data
+    doc = json.loads(data)['documents'][0]
+    assert doc['reading_order']['status'] == 'compared'
+    finding = next(f for f in doc['findings'] if f['rule_id'] == 'A11Y-ORDER-001')
+    assert finding['changes'] and all('page' in block and 'mcid' in block for change in finding['changes'] for block in change['before'] + change['after'])
+    command[4] = str(tmp_path / 'corrected.pdf')
+    subprocess.run(command, capture_output=True)
+    assert not any(f['rule_id'] == 'A11Y-ORDER-001' for f in json.loads(report.read_text())['documents'][0]['findings'])
+
+
+def test_missing_order_baseline_reports_unresolved(tmp_path):
+    generate(tmp_path)
+    report = tmp_path / 'out.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'approved.pdf'),
+                             '--checks', 'accessibility', '--baseline', str(tmp_path / 'missing.pdf'),
+                             '--out', str(report)], capture_output=True)
+    assert result.returncode == 2
+    assert json.loads(report.read_text())['documents'][0]['reading_order']['status'] == 'unresolved_tag_mapping_or_baseline'
