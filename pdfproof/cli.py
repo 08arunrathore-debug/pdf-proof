@@ -8,6 +8,7 @@ import tempfile
 from .engine import inspect_file
 from .matching import normalize
 from .report import render_html
+from .verapdf import validate
 
 
 def main(argv=None):
@@ -16,6 +17,7 @@ def main(argv=None):
     check = sub.add_parser('check', help='inventory PDFs and record inspection coverage')
     check.add_argument('input', type=Path)
     check.add_argument('--checks', default='privacy,accessibility')
+    check.add_argument('--verapdf', type=Path, help='path to veraPDF 1.30.4 executable (PDF/UA-1)')
     check.add_argument('--baseline', type=Path, help='reviewer-approved PDF for experimental reading-order comparison')
     check.add_argument('--terms', type=Path, help='UTF-8 file with one exact term per line')
     check.add_argument('--match', choices=('exact', 'normalized'), default='exact', help='term matching mode')
@@ -36,10 +38,12 @@ def main(argv=None):
         parser.error('input must be an existing file or directory')
     if not files:
         parser.error('no PDF files found')
+    if args.verapdf and 'accessibility' not in checks:
+        parser.error('--verapdf requires the accessibility check')
     if args.baseline and 'accessibility' not in checks:
         parser.error('--baseline requires the accessibility check')
     outputs = [args.out] + ([args.html] if args.html else [])
-    protected = files + ([args.terms] if args.terms else []) + ([args.baseline] if args.baseline else [])
+    protected = files + ([args.terms] if args.terms else []) + ([args.baseline] if args.baseline else []) + ([args.verapdf] if args.verapdf else [])
     def same_path(a, b):
         return a.resolve() == b.resolve() or (a.exists() and b.exists() and os.path.samefile(a, b))
     if any(same_path(output, item) for output in outputs for item in protected):
@@ -63,6 +67,11 @@ def main(argv=None):
         if not terms:
             parser.error('terms file must contain at least one nonempty term')
     documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, timeout=args.timeout) for p in files]
+    for path, document in zip(files, documents):
+        if args.verapdf and 'error' not in document:
+            status, findings = validate(args.verapdf, path, args.timeout)
+            document['verapdf'] = status
+            document['findings'].extend(findings)
     report = {'schema_version': '0.1', 'documents': documents}
     def atomic_write(destination, content):
         destination.parent.mkdir(parents=True, exist_ok=True)
