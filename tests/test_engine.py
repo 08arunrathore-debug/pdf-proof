@@ -91,3 +91,46 @@ def test_selected_object_fields_are_inspected_without_leaking_values(tmp_path):
     for source, index, page in [('document_info', 1, None), ('annotation_contents', 2, 1),
                                 ('form_value', 3, None), ('structure_actual_text', 4, None)]:
         assert any(f['source'] == source and f['term_index'] == index and f['page'] == page for f in findings)
+
+
+def test_marked_content_actualtext_inline_and_named(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'marked.pdf'
+    secrets = ['synthetic-inline-394', 'synthetic-named-952']
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        page.obj.Resources.Properties = pikepdf.Dictionary(
+            Named=pikepdf.Dictionary(ActualText=pikepdf.String(secrets[1])))
+        page.obj.Contents = pdf.make_stream(
+            b'/Span <</ActualText (synthetic-inline-394)>> BDC EMC\n/Span /Named BDC EMC')
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('\n'.join(secrets), encoding='utf-8')
+    report = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report)], capture_output=True)
+    assert result.returncode == 2
+    data = report.read_text()
+    assert all(secret not in data and secret.encode() not in result.stderr for secret in secrets)
+    findings = json.loads(data)['documents'][0]['findings']
+    assert {f['term_index'] for f in findings if f['source'] == 'marked_content_actual_text' and f['page'] == 1} == {1, 2}
+
+
+def test_unresolved_marked_content_properties_fail_inspection(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'unresolved.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(b'/Span /Missing BDC EMC')
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('synthetic-value', encoding='utf-8')
+    report = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report)], capture_output=True)
+    assert result.returncode == 2
+    document = json.loads(report.read_text())['documents'][0]
+    assert document['coverage']['privacy']['status'] == 'failed'
