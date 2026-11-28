@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 
 from .engine import inspect_file
+from .matching import normalize
 
 
 def main(argv=None):
@@ -15,6 +16,7 @@ def main(argv=None):
     check.add_argument('input', type=Path)
     check.add_argument('--checks', default='privacy,accessibility')
     check.add_argument('--terms', type=Path, help='UTF-8 file with one exact term per line')
+    check.add_argument('--match', choices=('exact', 'normalized'), default='exact', help='term matching mode')
     check.add_argument('--out', type=Path, required=True, help='JSON output path')
     check.add_argument('--timeout', type=float, default=30)
     args = parser.parse_args(argv)
@@ -48,9 +50,11 @@ def main(argv=None):
             parser.error('unable to read the UTF-8 terms file')
         if len(terms) > 1000:
             parser.error('terms file exceeds the 1000-term limit')
+        if args.match == 'normalized' and any(not normalize(term) for term in terms):
+            parser.error('normalized terms must contain non-whitespace characters')
         if not terms:
             parser.error('terms file must contain at least one nonempty term')
-    documents = [inspect_file(p, checks, terms=terms, timeout=args.timeout) for p in files]
+    documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, timeout=args.timeout) for p in files]
     report = {'schema_version': '0.1', 'documents': documents}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     temp_name = None
