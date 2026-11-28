@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "synthetic_term": "SYNTHETIC-ID-4826",
+  "fixtures": [
+    {"file": "approved.pdf", "expect": {"PRIV-TERM-001": 0, "A11Y-ORDER-001": 0}},
+    {"file": "order-swapped.pdf", "expect": {"PRIV-TERM-001": 0, "A11Y-ORDER-001": 1}, "note": "Same page rendering as approved.pdf; structure order is reversed."},
+    {"file": "defective.pdf", "expect": {"PRIV-TERM-001": 1, "A11Y-ORDER-001": 1}, "note": "Synthetic term is painted over after text is drawn."},
+    {"file": "corrected.pdf", "expect": {"PRIV-TERM-001": 0, "A11Y-ORDER-001": 0}}
+  ],
+  "rules": {
+    "PRIV-TERM-001": "Exact synthetic term remains in page text.",
+    "A11Y-ORDER-001": "Tagged sequence differs from the approved fixture."
+  }
+}
