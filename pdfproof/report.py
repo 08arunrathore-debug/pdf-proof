@@ -18,6 +18,9 @@ def render_html(report):
             parts.append(f'<p>veraPDF: {e(doc["verapdf"]["status"])} ({e(doc["verapdf"].get("reason", doc["verapdf"].get("profile", "")))})</p>')
         if doc.get('reading_order') and doc['reading_order']['status'] != 'not_requested':
             parts.append(f'<p>Reading-order comparison: {e(doc["reading_order"]["status"])}</p>')
+        if 'inventory' in doc:
+            inventory = doc['inventory']
+            parts.append(f'<p>Embedded-file references by source: {e(inventory.get("embedded_references_by_source", {}))}; contents inspected: {e(inventory.get("embedded_file_contents_inspected", False))}.</p>')
         parts.append('<h3>Coverage</h3><table><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>')
         for name, coverage in doc['coverage'].items():
             parts.append(f'<tr><td>{e(name)}</td><td>{e(coverage["status"])}</td><td>{e(coverage["reason"])}</td></tr>')
