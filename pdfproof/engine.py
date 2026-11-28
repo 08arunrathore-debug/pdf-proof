@@ -33,6 +33,11 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                          'language_present': bool(root.get('/Lang')),
                          'attachments_present': bool(root.get('/Names', {}).get('/EmbeddedFiles')),
                          'bookmarks_present': '/Outlines' in root}
+            inventory['link_annotations'] = sum(
+                1 for page in pdf.pages for annotation in page.obj.get('/Annots', [])
+                if annotation.get('/Subtype') == pikepdf.Name.Link)
+            # Names-tree presence is detection only; embedded data is never read.
+            inventory['embedded_file_contents_inspected'] = False
             if 'privacy' in checks and terms:
                 for source, page_number, text in object_strings(pdf):
                     for term_index, count in enumerate(counts(text, terms, match_mode), 1):
@@ -43,8 +48,9 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                                              'term_index': term_index, 'count': count, 'match_mode': match_mode,
                                              'description': 'A supplied term was found in a PDF field.',
                                              'action': 'Remove the sensitive content in the source document and export again.'})
-        if 'privacy' in checks:
-            discovery = ContactDiscovery()
+        if checks:
+            discovery = ContactDiscovery() if 'privacy' in checks else None
+            page_coverage = []
             document = pdfium.PdfDocument(file)
             try:
                 for page_index in range(len(document)):
@@ -52,8 +58,11 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                     text_page = page.get_textpage()
                     try:
                         text = text_page.get_text_range()
-                        findings.extend(discovery.inspect_page(text, page_index + 1))
-                        for term_index, count in enumerate(counts(text, terms, match_mode), 1):
+                        if not text.strip():
+                            page_coverage.append({'page': page_index + 1, 'reason': 'no_native_text_ocr_disabled'})
+                        if discovery is not None:
+                            findings.extend(discovery.inspect_page(text, page_index + 1))
+                        for term_index, count in enumerate(counts(text, terms if discovery is not None else (), match_mode), 1):
                             if count:
                                 findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
                                                  'result_type': 'confirmed_match', 'severity': 'high',
@@ -66,7 +75,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                         page.close()
             finally:
                 document.close()
-        output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings})
+        output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings, 'page_coverage': page_coverage})
     except Exception:
         # Parser exceptions may include document-derived values; never serialize them.
         output.put({'error': 'unreadable_or_invalid_pdf'})
