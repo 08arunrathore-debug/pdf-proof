@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "pdf-proof-spike"
 version = "0.1.0"
 description = "Feasibility fixtures for PDF Proof"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["pikepdf==10.18.3", "pypdfium2==5.15.2"]
 
 [project.scripts]
