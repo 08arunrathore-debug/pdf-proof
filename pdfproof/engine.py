@@ -9,6 +9,7 @@ import pypdfium2 as pdfium
 
 from .object_fields import object_strings
 from .matching import counts
+from .discovery import ContactDiscovery
 
 
 def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
@@ -42,7 +43,8 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                                              'term_index': term_index, 'count': count, 'match_mode': match_mode,
                                              'description': 'A supplied term was found in a PDF field.',
                                              'action': 'Remove the sensitive content in the source document and export again.'})
-        if 'privacy' in checks and terms:
+        if 'privacy' in checks:
+            discovery = ContactDiscovery()
             document = pdfium.PdfDocument(file)
             try:
                 for page_index in range(len(document)):
@@ -50,6 +52,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                     text_page = page.get_textpage()
                     try:
                         text = text_page.get_text_range()
+                        findings.extend(discovery.inspect_page(text, page_index + 1))
                         for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                             if count:
                                 findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
