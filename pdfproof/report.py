@@ -14,6 +14,8 @@ def render_html(report):
         parts.append(f'<p>SHA-256: <code>{e(doc.get("sha256", "unavailable"))}</code></p>')
         if 'error' in doc:
             parts.append(f'<p class="failed">Inspection error: {e(doc["error"])}</p>')
+        if doc.get('reading_order') and doc['reading_order']['status'] != 'not_requested':
+            parts.append(f'<p>Reading-order comparison: {e(doc["reading_order"]["status"])}</p>')
         parts.append('<h3>Coverage</h3><table><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>')
         for name, coverage in doc['coverage'].items():
             parts.append(f'<tr><td>{e(name)}</td><td>{e(coverage["status"])}</td><td>{e(coverage["reason"])}</td></tr>')
@@ -31,6 +33,8 @@ def render_html(report):
             for finding in doc['findings']:
                 location = f'Page {finding["page"]}' if finding.get('page') is not None else 'Document'
                 details = f'{finding.get("description", "")} Count: {finding.get("count", 1)}. {finding.get("action", "")}'
+                if finding.get('changes'):
+                    details += f' Changed block references: {finding["changes"]}.'
                 if finding.get('bounds'):
                     details += f' Normalized bounds: {finding["bounds"]}.'
                 parts.append(f'<tr><td>{e(finding["rule_id"])}</td><td>{e(finding["severity"])} / {e(finding["result_type"])}</td><td>{e(location)} / {e(finding["source"])}</td><td>{e(details)}</td></tr>')

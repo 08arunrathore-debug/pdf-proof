@@ -12,9 +12,10 @@ from .matching import counts
 from .discovery import ContactDiscovery
 from .accessibility import structure_findings
 from .locations import exact_locations
+from .order import compare_order
 
 
-def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
+def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, output):
     try:
         file = Path(path)
         if file.stat().st_size > max_bytes:
@@ -85,16 +86,30 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                         page.close()
             finally:
                 document.close()
-        output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings, 'page_coverage': page_coverage})
+        order_status = 'not_requested'
+        if baseline is not None and 'accessibility' in checks:
+            try:
+                changes = compare_order(file, baseline, max_bytes=max_bytes, max_pages=max_pages)
+                order_status = 'compared'
+                if changes:
+                    findings.append({'module': 'accessibility', 'rule_id': 'A11Y-ORDER-001',
+                                     'result_type': 'review', 'severity': 'high', 'source': 'tag_structure',
+                                     'page': None, 'description': 'Tagged reading order or content changed.',
+                                     'action': 'Compare the tagged sequence against the approved document.',
+                                     'changes': changes})
+            except Exception:
+                order_status = 'unresolved_tag_mapping_or_baseline'
+        output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings,
+                    'page_coverage': page_coverage, 'reading_order': {'status': order_status}})
     except Exception:
         # Parser exceptions may include document-derived values; never serialize them.
         output.put({'error': 'unreadable_or_invalid_pdf'})
 
 
-def inspect_file(path, checks, *, terms=(), match_mode='exact', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
+def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
     ctx = multiprocessing.get_context('spawn')
     output = ctx.Queue(maxsize=1)
-    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, match_mode, output))
+    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, match_mode, baseline, output))
     process.start()
     try:
         result = output.get(timeout=timeout)
@@ -108,7 +123,7 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', timeout=30, max_
     result['file'] = str(path)
     result['coverage'] = {
         name: {'status': ('failed' if 'error' in result else 'partial') if name in checks else 'skipped',
-               'reason': (result.get('error', 'validation_and_reading_order_not_implemented' if name == 'accessibility' else 'inspection_incomplete') if name in checks else 'not_requested')}
+               'reason': (result.get('error', 'validation_and_reading_order_incomplete' if name == 'accessibility' else 'inspection_incomplete') if name in checks else 'not_requested')}
         for name in ('privacy', 'accessibility')
     }
     result.setdefault('findings', [])

@@ -1,6 +1,6 @@
 # Private pilot runbook
 
-This is a preparation guide for a supervised, local pilot. PDF Proof is a preview: privacy and accessibility coverage are incomplete, veraPDF and approved-baseline comparison are not integrated, and every check currently exits with code **2**. Do not use it as the sole basis for approving or blocking a release. The full export–check–fix–rerun workflow and paid-pilot goals in the build plan have not yet been validated with users.
+This is a preparation guide for a supervised, local pilot. PDF Proof is a preview: privacy and accessibility coverage are incomplete, veraPDF and general baseline comparison are not integrated, and every check currently exits with code **2**. Do not use it as the sole basis for approving or blocking a release. The full export–check–fix–rerun workflow and paid-pilot goals in the build plan have not yet been validated with users.
 
 ## Before the session
 
@@ -34,15 +34,15 @@ Generate the synthetic fixtures and a synthetic terms file, then inspect the def
 ```sh
 python -m spike.fixtures
 python -c "from pathlib import Path; Path('synthetic-terms.txt').write_text('SYNTHETIC-ID-4826\n', encoding='utf-8')"
-pdfproof check fixtures/defective.pdf --checks privacy,accessibility --terms synthetic-terms.txt --out pilot-defective.json --html pilot-defective.html
+pdfproof check fixtures/defective.pdf --checks privacy,accessibility --terms synthetic-terms.txt --baseline fixtures/approved.pdf --out pilot-defective.json --html pilot-defective.html
 ```
 
-Open the HTML report locally. Expect a confirmed page-text finding for the synthetic identifier and partial coverage. The page-text finding may have normalized bounds; these locate extracted text and do not prove an overlay. The generated defective fixture also swaps tag order, but the current application **does not detect that change**. There is no approved baseline workflow yet.
+Open the HTML report locally. Expect a confirmed page-text finding for the synthetic identifier and partial coverage. The page-text finding may have normalized bounds; these locate extracted text and do not prove an overlay. The generated defective fixture also swaps tag order; the experimental comparison against the supplied approved fixture should report a reading-order change. This resolver handles only simple flat tagged structures and cannot establish general reading-order correctness.
 
 Run the corrected fixture with the same terms file:
 
 ```sh
-pdfproof check fixtures/corrected.pdf --checks privacy,accessibility --terms synthetic-terms.txt --out pilot-corrected.json --html pilot-corrected.html
+pdfproof check fixtures/corrected.pdf --checks privacy,accessibility --terms synthetic-terms.txt --baseline fixtures/approved.pdf --out pilot-corrected.json --html pilot-corrected.html
 ```
 
 Confirm that the known-term page-text finding is absent and that coverage still says partial. Both commands return 2 because inspection is incomplete; in PowerShell, `$LASTEXITCODE` shows the exit status. Record any unexpected finding, missing report, installation problem, or uncertainty. Remove the synthetic output files when finished if they are no longer needed.
