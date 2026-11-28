@@ -5,9 +5,10 @@ from pathlib import Path
 import queue
 
 import pikepdf
+import pypdfium2 as pdfium
 
 
-def _inventory(path, max_bytes, max_pages, output):
+def _inventory(path, max_bytes, max_pages, checks, terms, output):
     try:
         file = Path(path)
         if file.stat().st_size > max_bytes:
@@ -27,27 +28,47 @@ def _inventory(path, max_bytes, max_pages, output):
                          'language_present': bool(root.get('/Lang')),
                          'attachments_present': bool(root.get('/Names', {}).get('/EmbeddedFiles')),
                          'bookmarks_present': '/Outlines' in root}
-        output.put({'sha256': digest.hexdigest(), 'inventory': inventory})
+        findings = []
+        if 'privacy' in checks and terms:
+            document = pdfium.PdfDocument(file)
+            try:
+                for page_index in range(len(document)):
+                    page = document[page_index]
+                    text_page = page.get_textpage()
+                    try:
+                        text = text_page.get_text_range()
+                        for term_index, term in enumerate(terms, 1):
+                            count = text.count(term)
+                            if count:
+                                findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
+                                                 'result_type': 'confirmed_match', 'severity': 'high',
+                                                 'source': 'page_text', 'page': page_index + 1,
+                                                 'term_index': term_index, 'count': count,
+                                                 'description': 'A supplied term was found in page text.',
+                                                 'action': 'Remove the sensitive content in the source document and export again.'})
+                    finally:
+                        text_page.close()
+                        page.close()
+            finally:
+                document.close()
+        output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings})
     except Exception:
         # Parser exceptions may include document-derived values; never serialize them.
         output.put({'error': 'unreadable_or_invalid_pdf'})
 
 
-def inspect_file(path, checks, *, timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
+def inspect_file(path, checks, *, terms=(), timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
     ctx = multiprocessing.get_context('spawn')
     output = ctx.Queue(maxsize=1)
-    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, output))
+    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, output))
     process.start()
-    process.join(timeout)
+    try:
+        result = output.get(timeout=timeout)
+    except queue.Empty:
+        result = {'error': 'worker_timeout' if process.is_alive() else 'worker_failed'}
     if process.is_alive():
         process.terminate()
-        process.join()
-        result = {'error': 'worker_timeout'}
-    else:
-        try:
-            result = output.get(timeout=1)
-        except queue.Empty:
-            result = {'error': 'worker_failed'}
+    process.join()
     output.close()
     output.join_thread()
     result['file'] = str(path)
@@ -56,5 +77,5 @@ def inspect_file(path, checks, *, timeout=30, max_bytes=100 * 1024 * 1024, max_p
                'reason': (result.get('error', 'analyzer_not_implemented') if name in checks else 'not_requested')}
         for name in ('privacy', 'accessibility')
     }
-    result['findings'] = []
+    result.setdefault('findings', [])
     return result
