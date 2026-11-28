@@ -11,6 +11,7 @@ from .object_fields import object_strings
 from .matching import counts
 from .discovery import ContactDiscovery
 from .accessibility import structure_findings
+from .locations import exact_locations
 
 
 def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
@@ -67,12 +68,18 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, output):
                             findings.extend(discovery.inspect_page(text, page_index + 1))
                         for term_index, count in enumerate(counts(text, terms if discovery is not None else (), match_mode), 1):
                             if count:
-                                findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
-                                                 'result_type': 'confirmed_match', 'severity': 'high',
-                                                 'source': 'page_text', 'page': page_index + 1,
-                                                 'term_index': term_index, 'count': count, 'match_mode': match_mode,
-                                                 'description': 'A supplied term was found in page text.',
-                                                 'action': 'Remove the sensitive content in the source document and export again.'})
+                                finding = {'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
+                                           'result_type': 'confirmed_match', 'severity': 'high',
+                                           'source': 'page_text', 'page': page_index + 1,
+                                           'term_index': term_index, 'count': count, 'match_mode': match_mode,
+                                           'description': 'A supplied term was found in page text.',
+                                           'action': 'Remove the sensitive content in the source document and export again.'}
+                                if match_mode == 'exact':
+                                    try:
+                                        finding['bounds'] = exact_locations(page, text_page, terms[term_index - 1], count)
+                                    except Exception:
+                                        finding['bounds'] = None
+                                findings.append(finding)
                     finally:
                         text_page.close()
                         page.close()
