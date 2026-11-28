@@ -31,6 +31,8 @@ def render_html(report):
             for finding in doc['findings']:
                 location = f'Page {finding["page"]}' if finding.get('page') is not None else 'Document'
                 details = f'{finding.get("description", "")} Count: {finding.get("count", 1)}. {finding.get("action", "")}'
+                if finding.get('bounds'):
+                    details += f' Normalized bounds: {finding["bounds"]}.'
                 parts.append(f'<tr><td>{e(finding["rule_id"])}</td><td>{e(finding["severity"])} / {e(finding["result_type"])}</td><td>{e(location)} / {e(finding["source"])}</td><td>{e(details)}</td></tr>')
             parts.append('</tbody></table>')
         parts.append('</section>')
