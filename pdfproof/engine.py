@@ -7,6 +7,8 @@ import queue
 import pikepdf
 import pypdfium2 as pdfium
 
+from .object_fields import object_strings
+
 
 def _inventory(path, max_bytes, max_pages, checks, terms, output):
     try:
@@ -18,6 +20,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, output):
         with file.open('rb') as source:
             for chunk in iter(lambda: source.read(1024 * 1024), b''):
                 digest.update(chunk)
+        findings = []
         with pikepdf.open(file) as pdf:
             pages = len(pdf.pages)
             if pages > max_pages:
@@ -28,7 +31,17 @@ def _inventory(path, max_bytes, max_pages, checks, terms, output):
                          'language_present': bool(root.get('/Lang')),
                          'attachments_present': bool(root.get('/Names', {}).get('/EmbeddedFiles')),
                          'bookmarks_present': '/Outlines' in root}
-        findings = []
+            if 'privacy' in checks and terms:
+                for source, page_number, text in object_strings(pdf):
+                    for term_index, term in enumerate(terms, 1):
+                        count = text.count(term)
+                        if count:
+                            findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
+                                             'result_type': 'confirmed_match', 'severity': 'high',
+                                             'source': source, 'page': page_number,
+                                             'term_index': term_index, 'count': count,
+                                             'description': 'A supplied term was found in a PDF field.',
+                                             'action': 'Remove the sensitive content in the source document and export again.'})
         if 'privacy' in checks and terms:
             document = pdfium.PdfDocument(file)
             try:
