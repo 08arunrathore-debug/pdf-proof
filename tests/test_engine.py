@@ -61,3 +61,33 @@ def test_empty_terms_file_fails_without_leaking_content(tmp_path):
                              '--terms', str(terms), '--out', str(tmp_path / 'report.json')], capture_output=True)
     assert result.returncode == 2
     assert not (tmp_path / 'report.json').exists()
+
+
+def test_selected_object_fields_are_inspected_without_leaking_values(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'objects.pdf'
+    secrets = ['secret-info-123', 'secret-comment-234', 'secret-form-345', 'secret-actual-456']
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.docinfo['/Title'] = pikepdf.String(secrets[0])
+        page = pdf.pages[0]
+        page.obj.Annots = pikepdf.Array([pdf.make_indirect(pikepdf.Dictionary(
+            Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Text,
+            Rect=pikepdf.Array([0, 0, 10, 10]), Contents=pikepdf.String(secrets[1])))])
+        pdf.Root.AcroForm = pikepdf.Dictionary(Fields=pikepdf.Array([pdf.make_indirect(
+            pikepdf.Dictionary(FT=pikepdf.Name.Tx, V=pikepdf.String(secrets[2])))]))
+        pdf.Root.StructTreeRoot.K[0].ActualText = pikepdf.String(secrets[3])
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('\n'.join(secrets), encoding='utf-8')
+    report = tmp_path / 'out.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report)], capture_output=True)
+    assert result.returncode == 2
+    data = report.read_text()
+    assert all(secret not in data and secret.encode() not in result.stderr for secret in secrets)
+    findings = json.loads(data)['documents'][0]['findings']
+    for source, index, page in [('document_info', 1, None), ('annotation_contents', 2, 1),
+                                ('form_value', 3, None), ('structure_actual_text', 4, None)]:
+        assert any(f['source'] == source and f['term_index'] == index and f['page'] == page for f in findings)
