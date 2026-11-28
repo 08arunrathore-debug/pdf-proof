@@ -134,3 +134,39 @@ def test_unresolved_marked_content_properties_fail_inspection(tmp_path):
     assert result.returncode == 2
     document = json.loads(report.read_text())['documents'][0]
     assert document['coverage']['privacy']['status'] == 'failed'
+
+
+def test_normalized_matching_is_opt_in_and_masked(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'normalized.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.docinfo['/Title'] = pikepdf.String('Secret  Straße\u00a0ＡＢＣ')
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    secret = 'secret strasse abc'
+    terms.write_text(secret, encoding='utf-8')
+    report = tmp_path / 'report.json'
+    command = [sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+               '--terms', str(terms), '--out', str(report)]
+    subprocess.run(command, capture_output=True, check=False)
+    assert not json.loads(report.read_text())['documents'][0]['findings']
+    result = subprocess.run(command + ['--match', 'normalized'], capture_output=True, check=False)
+    assert result.returncode == 2
+    data = report.read_text()
+    assert secret not in data and secret.encode() not in result.stderr
+    findings = json.loads(data)['documents'][0]['findings']
+    assert any(f['source'] == 'document_info' and f['count'] == 1 and f['match_mode'] == 'normalized' for f in findings)
+
+
+def test_whitespace_only_normalized_term_is_rejected(tmp_path):
+    generate(tmp_path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('   \n', encoding='utf-8')
+    output = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'approved.pdf'),
+                             '--checks', 'privacy', '--terms', str(terms), '--match', 'normalized',
+                             '--out', str(output)], capture_output=True)
+    assert result.returncode == 2
+    assert not output.exists()
