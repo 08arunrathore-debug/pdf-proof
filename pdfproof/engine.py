@@ -13,6 +13,7 @@ from .discovery import ContactDiscovery
 from .accessibility import structure_findings
 from .locations import exact_locations
 from .order import compare_order
+from .inventory import attachments
 
 
 def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, output):
@@ -41,8 +42,9 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             inventory['link_annotations'] = sum(
                 1 for page in pdf.pages for annotation in page.obj.get('/Annots', [])
                 if annotation.get('/Subtype') == pikepdf.Name.Link)
-            # Names-tree presence is detection only; embedded data is never read.
-            inventory['embedded_file_contents_inspected'] = False
+            inventory.update(attachments(pdf))
+            inventory['attachments_present'] = (inventory['attachments_present'] or
+                                                any(inventory['embedded_references_by_source'].values()))
             if 'privacy' in checks and terms:
                 for source, page_number, text in object_strings(pdf):
                     for term_index, count in enumerate(counts(text, terms, match_mode), 1):

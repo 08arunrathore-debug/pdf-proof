@@ -369,6 +369,29 @@ def test_xmp_and_nested_form_actualtext_are_inspected(tmp_path):
     assert any(f['source'] == 'marked_content_actual_text' and f['term_index'] == 2 and f['page'] == 1 for f in findings)
 
 
+def test_embedded_file_inventory_in_reports_without_attachment_content(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'attached.pdf'
+    private = 'attachment-secret-492'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        stream = pdf.make_stream(private.encode())
+        fs = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Filespec, EF=pikepdf.Dictionary(F=stream)))
+        pdf.Root.AF = pikepdf.Array([fs])
+        pdf.save(path)
+    report = tmp_path / 'report.json'
+    html = tmp_path / 'report.html'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                    '--out', str(report), '--html', str(html)], capture_output=True)
+    document = json.loads(report.read_text())['documents'][0]
+    assert document['inventory']['attachments_present'] is True
+    assert document['inventory']['embedded_references_by_source']['catalog_associated'] == 1
+    assert document['inventory']['embedded_file_contents_inspected'] is False
+    assert private not in report.read_text() and private not in html.read_text()
+    assert 'catalog_associated' in html.read_text()
+
+
 def test_annotation_metadata_and_array_form_values_are_masked(tmp_path):
     import pikepdf
 
