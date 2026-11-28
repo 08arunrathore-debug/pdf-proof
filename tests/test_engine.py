@@ -170,3 +170,29 @@ def test_whitespace_only_normalized_term_is_rejected(tmp_path):
                              '--out', str(output)], capture_output=True)
     assert result.returncode == 2
     assert not output.exists()
+
+
+def test_contact_discovery_repeated_across_pages_is_masked_and_review_only(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'contacts.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        first = pdf.pages[0]
+        first.obj.Contents = pdf.make_stream(b'BT /F1 12 Tf 72 700 Td (Public@Example.org +1 212-555-0199) Tj ET')
+        page = pdf.add_blank_page(page_size=(612, 792))
+        page.obj.Resources = first.obj.Resources
+        page.obj.Contents = pdf.make_stream(b'BT /F1 12 Tf 72 700 Td (public@example.org +1 212-555-0199) Tj ET')
+        pdf.save(path)
+    report = tmp_path / 'out.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--out', str(report)], capture_output=True)
+    assert result.returncode == 2  # incomplete coverage, not a contact-policy block
+    data = report.read_text()
+    assert 'example.org' not in data.lower() and '555-0199' not in data
+    findings = json.loads(data)['documents'][0]['findings']
+    for kind in ('email', 'phone'):
+        matches = [f for f in findings if f.get('pattern') == kind]
+        assert [f['page'] for f in matches] == [1, 2]
+        assert len({f['occurrence_group'] for f in matches}) == 1
+        assert all(f['result_type'] == 'review' and f['severity'] == 'info' and f['count'] == 1 for f in matches)
