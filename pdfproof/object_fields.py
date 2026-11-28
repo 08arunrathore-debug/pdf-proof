@@ -38,6 +38,21 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
             value = annotation.get('/Contents')
             if isinstance(value, pikepdf.String):
                 yield ('annotation_contents', page_number, str(value))
+    for page_number, page in enumerate(pdf.pages, 1):
+        resources = page.obj.get('/Resources', {})
+        properties = resources.get('/Properties', {})
+        for operands, operator in pikepdf.parse_content_stream(page):
+            if str(operator) != 'BDC' or len(operands) != 2:
+                continue
+            prop = operands[1]
+            if isinstance(prop, pikepdf.Name):
+                prop = properties.get(str(prop))
+                if prop is None:
+                    raise ValueError('unresolved marked-content properties')
+            if isinstance(prop, pikepdf.Dictionary):
+                value = prop.get('/ActualText')
+                if isinstance(value, pikepdf.String):
+                    yield ('marked_content_actual_text', page_number, str(value))
     form = pdf.Root.get('/AcroForm')
     if form is not None:
         yield from walk(form.get('/Fields', []), 'form_value', ('/V', '/DV'))
