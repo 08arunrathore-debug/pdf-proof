@@ -50,3 +50,5 @@ For exact native page-text matches, findings may include `bounds`: one normalize
 ## Build and installation checks
 
 To build a wheel, run `python -m pip install build` and `python -m build --wheel`. `python scripts/smoke_wheel.py` installs the wheel into a fresh temporary environment and exercises the installed command and both report formats. The CI workflow runs the test suite and this smoke check on Linux, Windows, and macOS with Python 3.11 and 3.13. Dependency downloads are needed for installation; running the checks themselves does not require a network connection. At this preview stage, exit code 2 means coverage is incomplete even if a report was produced, so it cannot yet provide the planned passing CI release gate.
+
+For a supervised local evaluation, see the [private pilot runbook](docs/private-pilot.md). The pilot workflow is a preview and cannot yet validate the planned baseline or full accessibility checks.
