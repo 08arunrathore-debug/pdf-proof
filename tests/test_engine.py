@@ -338,3 +338,32 @@ def test_missing_order_baseline_reports_unresolved(tmp_path):
                              '--out', str(report)], capture_output=True)
     assert result.returncode == 2
     assert json.loads(report.read_text())['documents'][0]['reading_order']['status'] == 'unresolved_tag_mapping_or_baseline'
+
+
+def test_xmp_and_nested_form_actualtext_are_inspected(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'metadata.pdf'
+    secrets = ['synthetic-xmp-123', 'synthetic-form-456']
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.Root.Metadata = pdf.make_stream(b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" dc:title="synthetic-xmp-123"/></rdf:RDF></x:xmpmeta>')
+        page = pdf.pages[0]
+        form = pdf.make_stream(b'/Span <</ActualText (synthetic-form-456)>> BDC EMC')
+        form.Type = pikepdf.Name.XObject
+        form.Subtype = pikepdf.Name.Form
+        form.BBox = pikepdf.Array([0, 0, 100, 100])
+        page.obj.Resources.XObject = pikepdf.Dictionary(Fm=form)
+        page.obj.Contents = pdf.make_stream(b'/Fm Do')
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('\n'.join(secrets), encoding='utf-8')
+    report = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report)], capture_output=True)
+    assert result.returncode == 2
+    data = report.read_text()
+    assert all(secret not in data and secret.encode() not in result.stderr for secret in secrets)
+    findings = json.loads(data)['documents'][0]['findings']
+    assert any(f['source'] == 'xmp_metadata' and f['term_index'] == 1 for f in findings)
+    assert any(f['source'] == 'marked_content_actual_text' and f['term_index'] == 2 and f['page'] == 1 for f in findings)

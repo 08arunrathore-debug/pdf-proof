@@ -1,5 +1,6 @@
 """Inspect selected reachable PDF string fields with traversal limits."""
 import pikepdf
+import xml.etree.ElementTree as ET
 
 
 def object_strings(pdf, *, max_nodes=10000, max_depth=64):
@@ -38,21 +39,54 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
             value = annotation.get('/Contents')
             if isinstance(value, pikepdf.String):
                 yield ('annotation_contents', page_number, str(value))
-    for page_number, page in enumerate(pdf.pages, 1):
-        resources = page.obj.get('/Resources', {})
+    metadata = pdf.Root.get('/Metadata')
+    if metadata is not None:
+        data = metadata.read_bytes()
+        if len(data) > 8 * 1024 * 1024 or b'<!DOCTYPE' in data.upper() or b'<!ENTITY' in data.upper():
+            raise ValueError('unsupported XMP metadata')
+        root = ET.fromstring(data)
+        for element in root.iter():
+            nodes += 1
+            if nodes > max_nodes:
+                raise ValueError('object traversal limit')
+            for value in (element.text, element.tail, *element.attrib.values()):
+                if value:
+                    yield ('xmp_metadata', None, value)
+
+    def marked_content(stream, resources, page_number, ancestors, depth=0):
+        nonlocal nodes
+        if depth > max_depth:
+            raise ValueError('nested form depth limit')
         properties = resources.get('/Properties', {})
-        for operands, operator in pikepdf.parse_content_stream(page):
-            if str(operator) != 'BDC' or len(operands) != 2:
-                continue
-            prop = operands[1]
-            if isinstance(prop, pikepdf.Name):
-                prop = properties.get(str(prop))
-                if prop is None:
-                    raise ValueError('unresolved marked-content properties')
-            if isinstance(prop, pikepdf.Dictionary):
-                value = prop.get('/ActualText')
-                if isinstance(value, pikepdf.String):
-                    yield ('marked_content_actual_text', page_number, str(value))
+        xobjects = resources.get('/XObject', {})
+        for operands, operator in pikepdf.parse_content_stream(stream):
+            nodes += 1
+            if nodes > max_nodes:
+                raise ValueError('content traversal limit')
+            op = str(operator)
+            if op == 'BDC' and len(operands) == 2:
+                prop = operands[1]
+                if isinstance(prop, pikepdf.Name):
+                    prop = properties.get(str(prop))
+                    if prop is None:
+                        raise ValueError('unresolved marked-content properties')
+                if isinstance(prop, pikepdf.Dictionary):
+                    value = prop.get('/ActualText')
+                    if isinstance(value, pikepdf.String):
+                        yield ('marked_content_actual_text', page_number, str(value))
+            elif op == 'Do' and len(operands) == 1:
+                obj = xobjects.get(str(operands[0]))
+                if obj is None:
+                    raise ValueError('unresolved form reference')
+                if obj.get('/Subtype') == pikepdf.Name.Form:
+                    identity = obj.objgen
+                    if identity in ancestors:
+                        raise ValueError('cyclic form reference')
+                    yield from marked_content(obj, obj.get('/Resources', resources), page_number,
+                                              ancestors | {identity}, depth + 1)
+
+    for page_number, page in enumerate(pdf.pages, 1):
+        yield from marked_content(page, page.obj.get('/Resources', {}), page_number, set())
     form = pdf.Root.get('/AcroForm')
     if form is not None:
         yield from walk(form.get('/Fields', []), 'form_value', ('/V', '/DV'))
