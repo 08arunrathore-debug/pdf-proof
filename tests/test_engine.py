@@ -196,3 +196,36 @@ def test_contact_discovery_repeated_across_pages_is_masked_and_review_only(tmp_p
         assert [f['page'] for f in matches] == [1, 2]
         assert len({f['occurrence_group'] for f in matches}) == 1
         assert all(f['result_type'] == 'review' and f['severity'] == 'info' and f['count'] == 1 for f in matches)
+
+
+def test_html_escapes_paths_and_matches_json_findings(tmp_path):
+    from spike.fixtures import SECRET, make_fixture
+
+    pdf = tmp_path / '<img onerror=alert(1)>.pdf'
+    make_fixture(pdf, covered=True)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text(SECRET, encoding='utf-8')
+    report = tmp_path / 'report.json'
+    html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(pdf), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    output = html.read_text()
+    doc = json.loads(report.read_text())['documents'][0]
+    assert '<img onerror=alert(1)>' not in output and '&lt;img onerror=alert(1)&gt;' in output
+    assert SECRET not in output and SECRET not in report.read_text()
+    assert f'Findings: {len(doc["findings"])}.' in output
+    for finding in doc['findings']:
+        assert finding['rule_id'] in output and finding['severity'] in output and finding['source'] in output
+    for check in doc['coverage'].values():
+        assert check['status'] in output and check['reason'] in output
+
+
+def test_html_refuses_input_overwrite(tmp_path):
+    generate(tmp_path)
+    pdf = tmp_path / 'approved.pdf'
+    before = pdf.read_bytes()
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(pdf), '--out', str(tmp_path / 'out.json'),
+                             '--html', str(pdf)], capture_output=True)
+    assert result.returncode == 2 and pdf.read_bytes() == before
+    assert not (tmp_path / 'out.json').exists()
