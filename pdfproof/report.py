@@ -1,0 +1,32 @@
+"""Render the shared JSON result as a self-contained HTML review report."""
+from html import escape
+
+
+def render_html(report):
+    e = lambda value: escape(str(value), quote=True)
+    parts = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
+             '<meta name="viewport" content="width=device-width, initial-scale=1">',
+             '<title>PDF Proof report</title><style>body{font:16px system-ui,sans-serif;max-width:75rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#172033}table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{border:1px solid #aab4c2;padding:.4rem;text-align:left;vertical-align:top}th{background:#edf2f7}code{overflow-wrap:anywhere}.partial,.failed{font-weight:bold;color:#8a3200}</style></head><body>',
+             '<h1>PDF Proof report</h1>',
+             f'<p>Schema version: {e(report["schema_version"])}. Findings: {sum(len(d["findings"]) for d in report["documents"])}.</p>']
+    for doc in report['documents']:
+        parts.append(f'<section><h2>{e(doc["file"])}</h2>')
+        parts.append(f'<p>SHA-256: <code>{e(doc.get("sha256", "unavailable"))}</code></p>')
+        if 'error' in doc:
+            parts.append(f'<p class="failed">Inspection error: {e(doc["error"])}</p>')
+        parts.append('<h3>Coverage</h3><table><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>')
+        for name, coverage in doc['coverage'].items():
+            parts.append(f'<tr><td>{e(name)}</td><td>{e(coverage["status"])}</td><td>{e(coverage["reason"])}</td></tr>')
+        parts.append('</tbody></table><h3>Findings</h3>')
+        if not doc['findings']:
+            parts.append('<p>No findings reported. Check coverage before interpreting this result.</p>')
+        else:
+            parts.append('<table><thead><tr><th>Rule</th><th>Severity / result</th><th>Location / source</th><th>Details</th></tr></thead><tbody>')
+            for finding in doc['findings']:
+                location = f'Page {finding["page"]}' if finding.get('page') is not None else 'Document'
+                details = f'{finding.get("description", "")} Count: {finding.get("count", 1)}. {finding.get("action", "")}'
+                parts.append(f'<tr><td>{e(finding["rule_id"])}</td><td>{e(finding["severity"])} / {e(finding["result_type"])}</td><td>{e(location)} / {e(finding["source"])}</td><td>{e(details)}</td></tr>')
+            parts.append('</tbody></table>')
+        parts.append('</section>')
+    parts.append('</body></html>')
+    return ''.join(parts)
