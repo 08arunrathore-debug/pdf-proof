@@ -252,3 +252,35 @@ def test_empty_native_text_and_link_inventory_are_reported(tmp_path):
     assert doc['page_coverage'] == [{'page': 1, 'reason': 'no_native_text_ocr_disabled'}]
     assert 'no_native_text_ocr_disabled' in html.read_text()
     assert doc['coverage']['privacy']['reason'] == 'not_requested'
+
+
+def test_accessibility_document_findings_are_independent(tmp_path):
+    import pikepdf
+
+    path = tmp_path / 'untagged.pdf'
+    pdf = pikepdf.Pdf.new()
+    pdf.add_blank_page(page_size=(100, 100))
+    pdf.save(path)
+    pdf.close()
+    output = tmp_path / 'out.json'
+    base = [sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--out', str(output)]
+    accessibility = subprocess.run(base + ['--checks', 'accessibility'], capture_output=True)
+    assert accessibility.returncode == 2
+    doc = json.loads(output.read_text())['documents'][0]
+    assert {f['rule_id'] for f in doc['findings']} == {'A11Y-LANG-001', 'A11Y-TAGS-001'}
+    assert all(f['page'] is None and f['source'] == 'document_catalog' for f in doc['findings'])
+    assert doc['coverage']['accessibility']['status'] == 'partial'
+    privacy = subprocess.run(base + ['--checks', 'privacy'], capture_output=True)
+    assert privacy.returncode == 2
+    doc = json.loads(output.read_text())['documents'][0]
+    assert not any(f['module'] == 'accessibility' for f in doc['findings'])
+    assert doc['coverage']['accessibility']['reason'] == 'not_requested'
+
+
+def test_tagged_language_fixture_has_no_structure_preview_findings(tmp_path):
+    generate(tmp_path)
+    output = tmp_path / 'out.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'approved.pdf'),
+                             '--checks', 'accessibility', '--out', str(output)], capture_output=True)
+    assert result.returncode == 2
+    assert not json.loads(output.read_text())['documents'][0]['findings']
