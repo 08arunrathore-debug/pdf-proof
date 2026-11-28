@@ -9,6 +9,26 @@ from .engine import inspect_file
 from .matching import normalize
 from .report import render_html
 from .verapdf import validate
+from .policy import evaluate, exit_code
+from .integrity import unchanged
+
+
+def atomic_write(destination, content):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=destination.parent,
+                                         prefix='.pdfproof-', delete=False) as temp:
+            temp_name = temp.name
+            temp.write(content)
+        os.replace(temp_name, destination)
+    finally:
+        if temp_name and os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def same_path(a, b):
+    return a.resolve() == b.resolve() or (a.exists() and b.exists() and os.path.samefile(a, b))
 
 
 def main(argv=None):
@@ -18,13 +38,29 @@ def main(argv=None):
     check.add_argument('input', type=Path)
     check.add_argument('--checks', default='privacy,accessibility')
     check.add_argument('--verapdf', type=Path, help='path to veraPDF 1.30.4 executable (PDF/UA-1)')
+    check.add_argument('--baseline-approval', type=Path, help='approval manifest for the baseline PDF')
     check.add_argument('--baseline', type=Path, help='reviewer-approved PDF for experimental reading-order comparison')
     check.add_argument('--terms', type=Path, help='UTF-8 file with one exact term per line')
     check.add_argument('--match', choices=('exact', 'normalized'), default='exact', help='term matching mode')
     check.add_argument('--out', type=Path, required=True, help='JSON output path')
     check.add_argument('--html', type=Path, help='optional offline HTML report path')
+    check.add_argument('--fail-on', choices=('info', 'low', 'medium', 'high', 'critical'), default='high', help='blocking severity threshold')
     check.add_argument('--timeout', type=float, default=30)
+    approve = sub.add_parser('approve-baseline', help='record explicit approval of a supported baseline')
+    approve.add_argument('input', type=Path)
+    approve.add_argument('--out', required=True, type=Path)
+    approve.add_argument('--confirm-approved', required=True, action='store_true')
+    approve.add_argument('--timeout', type=float, default=30)
     args = parser.parse_args(argv)
+    if args.command == 'approve-baseline':
+        if args.timeout <= 0 or not args.input.is_file() or same_path(args.input, args.out):
+            parser.error('baseline input, output or timeout is invalid')
+        inspected = inspect_file(args.input, {'accessibility'}, baseline=args.input, timeout=args.timeout)
+        if inspected.get('reading_order', {}).get('status') != 'compared' or not unchanged(args.input, inspected.get('sha256', '')):
+            parser.exit(2, 'Baseline could not be inspected reliably; approval was not saved.\n')
+        manifest = {'schema_version': 1, 'resolver': 'tag-order-v1', 'sha256': inspected['sha256']}
+        atomic_write(args.out, json.dumps(manifest, indent=2) + '\n')
+        return 0
     checks = set(args.checks.split(','))
     if not checks or not checks <= {'privacy', 'accessibility'}:
         parser.error('--checks must contain privacy, accessibility, or both')
@@ -38,14 +74,14 @@ def main(argv=None):
         parser.error('input must be an existing file or directory')
     if not files:
         parser.error('no PDF files found')
+    if args.baseline_approval and not args.baseline:
+        parser.error('--baseline-approval requires --baseline')
     if args.verapdf and 'accessibility' not in checks:
         parser.error('--verapdf requires the accessibility check')
     if args.baseline and 'accessibility' not in checks:
         parser.error('--baseline requires the accessibility check')
     outputs = [args.out] + ([args.html] if args.html else [])
-    protected = files + ([args.terms] if args.terms else []) + ([args.baseline] if args.baseline else []) + ([args.verapdf] if args.verapdf else [])
-    def same_path(a, b):
-        return a.resolve() == b.resolve() or (a.exists() and b.exists() and os.path.samefile(a, b))
+    protected = files + ([args.terms] if args.terms else []) + ([args.baseline] if args.baseline else []) + ([args.verapdf] if args.verapdf else []) + ([args.baseline_approval] if args.baseline_approval else [])
     if any(same_path(output, item) for output in outputs for item in protected):
         parser.error('output must not overwrite an input or terms file')
     if args.html and same_path(args.out, args.html):
@@ -66,31 +102,59 @@ def main(argv=None):
             parser.error('normalized terms must contain non-whitespace characters')
         if not terms:
             parser.error('terms file must contain at least one nonempty term')
+    approval_hash = None
+    if args.baseline_approval:
+        try:
+            if args.baseline_approval.stat().st_size > 16384:
+                raise ValueError('approval too large')
+            approval = json.loads(args.baseline_approval.read_text(encoding='utf-8'))
+            approval_hash = approval['sha256']
+            if (approval.get('schema_version') != 1 or approval.get('resolver') != 'tag-order-v1'
+                    or not isinstance(approval_hash, str) or len(approval_hash) != 64
+                    or any(c not in '0123456789abcdef' for c in approval_hash)):
+                raise ValueError('invalid approval')
+        except (OSError, UnicodeError, ValueError, KeyError, TypeError):
+            parser.error('baseline approval is unreadable or incompatible')
     documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, timeout=args.timeout) for p in files]
+    if approval_hash is not None:
+        for document in documents:
+            order = document.get('reading_order', {})
+            if not unchanged(args.baseline, approval_hash):
+                order['status'] = 'baseline_approval_mismatch'
+                order['sequence'] = None
+                document['findings'] = [f for f in document['findings'] if f.get('rule_id') != 'A11Y-ORDER-001']
+                if 'stages' in document['coverage']['accessibility']:
+                    document['coverage']['accessibility']['stages']['reading_order'] = {'status': 'failed', 'reason': 'baseline_approval_mismatch'}
+            elif order.get('status') == 'compared':
+                order['approval'] = 'verified'
     for path, document in zip(files, documents):
         if args.verapdf and 'error' not in document:
             status, findings = validate(args.verapdf, path, args.timeout)
             document['verapdf'] = status
+            document['coverage']['accessibility']['stages']['verapdf'] = {'status': status['status'], 'reason': status.get('reason', 'machine_validation_completed')}
             document['findings'].extend(findings)
-    report = {'schema_version': '0.1', 'documents': documents}
-    def atomic_write(destination, content):
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        temp_name = None
-        try:
-            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=destination.parent,
-                                             prefix='.pdfproof-', delete=False) as temp:
-                temp_name = temp.name
-                temp.write(content)
-            os.replace(temp_name, destination)
-        finally:
-            if temp_name and os.path.exists(temp_name):
-                os.unlink(temp_name)
-
-    atomic_write(args.out, json.dumps(report, indent=2) + '\n')
+    for path, document in zip(files, documents):
+        if 'sha256' in document and not unchanged(path, document['sha256']):
+            document['error'] = 'input_changed_or_unavailable'
+            for coverage in document['coverage'].values():
+                if coverage['status'] != 'skipped':
+                    coverage['status'] = 'failed'
+                    coverage['reason'] = 'input_changed_or_unavailable'
+    # File paths are document-derived and may themselves contain supplied terms.
+    for index, document in enumerate(documents, 1):
+        if any(term in document['file'] for term in terms):
+            document['file'] = f'[redacted document {index}]'
+    report = {'schema_version': '0.1', 'documents': documents,
+              'policy': evaluate(documents, args.fail_on)}
+    json_output = json.dumps(report, indent=2, ensure_ascii=False) + '\n'
+    html_output = render_html(report) if args.html else None
+    # A term may collide with report boilerplate or an escaped string. Fail closed.
+    if any(term in output for term in terms for output in (json_output, html_output or '')):
+        parser.exit(2, 'Report withheld because it could disclose a supplied term.\n')
+    atomic_write(args.out, json_output)
     if args.html:
-        atomic_write(args.html, render_html(report))
-    # Requested analyzers are incomplete, so strict CI must not pass.
-    return 2
+        atomic_write(args.html, html_output)
+    return exit_code(report['policy'])
 
 
 if __name__ == '__main__':

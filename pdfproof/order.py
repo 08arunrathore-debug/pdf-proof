@@ -17,6 +17,9 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
     after = tagged_sequence(Path(candidate))
     if not before or not after or len(before) > 10000 or len(after) > 10000:
         raise ValueError('empty or oversized reading order')
+    # Duplicate anchors make text-only alignment ambiguous, even when sequences match.
+    if len({x['text'] for x in before}) != len(before) or len({x['text'] for x in after}) != len(after):
+        raise ValueError('ambiguous duplicate blocks')
     # Text is used only in memory to align blocks; never include it in output.
     matcher = SequenceMatcher(a=[x['text'] for x in before], b=[x['text'] for x in after], autojunk=False)
     changes = []
@@ -26,4 +29,4 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
         changes.append({'change': tag,
                         'before': [{'page': x['page'], 'mcid': x['mcid']} for x in before[a0:a1]],
                         'after': [{'page': x['page'], 'mcid': x['mcid']} for x in after[b0:b1]]})
-    return changes
+    return changes, [{'page': item['page'], 'mcid': item['mcid']} for item in after]

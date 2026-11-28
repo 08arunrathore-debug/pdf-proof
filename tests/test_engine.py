@@ -416,3 +416,130 @@ def test_annotation_metadata_and_array_form_values_are_masked(tmp_path):
     findings = json.loads(text)['documents'][0]['findings']
     for source, index in [('annotation_author', 1), ('annotation_subject', 2), ('form_value', 3)]:
         assert any(f['source'] == source and f['term_index'] == index for f in findings)
+
+
+def test_terms_in_input_path_are_not_reported(tmp_path):
+    from spike.fixtures import SECRET, make_fixture
+    path = tmp_path / (SECRET + '.pdf')
+    make_fixture(path, covered=True)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text(SECRET, encoding='utf-8')
+    report = tmp_path / 'report.json'
+    html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--terms', str(terms),
+                             '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    assert SECRET not in report.read_text() and SECRET not in html.read_text()
+    assert json.loads(report.read_text())['documents'][0]['file'] == '[redacted document 1]'
+
+
+def test_report_is_withheld_when_term_matches_boilerplate(tmp_path):
+    generate(tmp_path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('privacy', encoding='utf-8')
+    report = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'approved.pdf'),
+                             '--terms', str(terms), '--out', str(report)], capture_output=True)
+    assert result.returncode == 2 and not report.exists()
+    assert b'privacy' not in result.stderr
+
+
+def test_stage_coverage_is_visible_in_both_reports(tmp_path):
+    generate(tmp_path)
+    report = tmp_path / 'report.json'
+    html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'approved.pdf'),
+                             '--checks', 'privacy', '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    doc = json.loads(report.read_text())['documents'][0]
+    stages = doc['coverage']['privacy']['stages']
+    assert stages['native_text']['status'] == 'completed'
+    assert stages['object_fields']['status'] == 'partial'
+    assert doc['coverage']['privacy']['status'] == 'partial'
+    for stage, record in stages.items():
+        assert stage in html.read_text() and record['reason'] in html.read_text()
+
+
+def test_normalized_page_match_has_bounds_when_index_mapping_is_safe(tmp_path):
+    from spike.fixtures import generate
+    generate(tmp_path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('synthetic-id-4826', encoding='utf-8')
+    out = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'defective.pdf'),
+                             '--checks', 'privacy', '--terms', str(terms), '--match', 'normalized',
+                             '--out', str(out)], capture_output=True)
+    assert result.returncode == 2
+    finding = next(f for f in json.loads(out.read_text())['documents'][0]['findings'] if f['source'] == 'page_text')
+    assert finding['bounds'] and len(finding['bounds']) == 1
+
+
+def test_image_without_native_text_has_specific_reason(tmp_path):
+    import pikepdf
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page(page_size=(100, 100))
+    image = pdf.make_stream(bytes([0, 0, 0]))
+    image.Type = pikepdf.Name.XObject
+    image.Subtype = pikepdf.Name.Image
+    image.Width = 1
+    image.Height = 1
+    image.ColorSpace = pikepdf.Name.DeviceRGB
+    image.BitsPerComponent = 8
+    page.obj.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Im=image))
+    page.obj.Contents = pdf.make_stream(b'q 100 0 0 100 0 0 cm /Im Do Q')
+    path = tmp_path / 'image.pdf'
+    pdf.save(path); pdf.close()
+    out = tmp_path / 'report.json'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                    '--out', str(out)], capture_output=True)
+    doc = json.loads(out.read_text())['documents'][0]
+    assert doc['page_coverage'] == [{'page': 1, 'reason': 'no_native_text_image_detected_ocr_disabled'}]
+
+
+def test_covered_term_produces_confirmed_and_review_findings(tmp_path):
+    from spike.fixtures import SECRET, generate
+    generate(tmp_path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text(SECRET, encoding='utf-8')
+    report = tmp_path / 'out.json'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'defective.pdf'),
+                    '--checks', 'privacy', '--terms', str(terms), '--out', str(report)], capture_output=True)
+    doc = json.loads(report.read_text())['documents'][0]
+    assert any(f['rule_id'] == 'PRIV-TERM-001' and f['result_type'] == 'confirmed_match' for f in doc['findings'])
+    assert any(f['rule_id'] == 'PRIV-OVERLAY-001' and f['result_type'] == 'review' for f in doc['findings'])
+    assert doc['coverage']['privacy']['status'] == 'partial'
+    policy = json.loads(report.read_text())['policy']
+    assert policy['status'] == 'incomplete' and policy['blocking_findings']
+
+
+def test_reading_order_sequence_reports_block_references(tmp_path):
+    generate(tmp_path)
+    report = tmp_path / 'out.json'
+    html = tmp_path / 'out.html'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'order-swapped.pdf'),
+                    '--checks', 'accessibility', '--baseline', str(tmp_path / 'approved.pdf'),
+                    '--out', str(report), '--html', str(html)], capture_output=True)
+    doc = json.loads(report.read_text())['documents'][0]
+    assert doc['reading_order']['sequence'] == [{'page': 1, 'mcid': 1}, {'page': 1, 'mcid': 0}]
+    assert 'Tagged sequence' in html.read_text()
+
+
+def test_approve_baseline_and_detect_later_changes(tmp_path):
+    generate(tmp_path)
+    baseline = tmp_path / 'approved.pdf'
+    approval = tmp_path / 'approved.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'approve-baseline', str(baseline),
+                             '--out', str(approval), '--confirm-approved'], capture_output=True)
+    assert result.returncode == 0
+    assert 'First paragraph' not in approval.read_text()
+    report = tmp_path / 'report.json'
+    command = [sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'order-swapped.pdf'),
+               '--checks', 'accessibility', '--baseline', str(baseline), '--baseline-approval', str(approval),
+               '--out', str(report)]
+    subprocess.run(command, capture_output=True)
+    assert json.loads(report.read_text())['documents'][0]['reading_order']['approval'] == 'verified'
+    baseline.write_bytes((tmp_path / 'order-swapped.pdf').read_bytes())
+    subprocess.run(command, capture_output=True)
+    doc = json.loads(report.read_text())['documents'][0]
+    assert doc['reading_order']['status'] == 'baseline_approval_mismatch'
+    assert not any(f['rule_id'] == 'A11Y-ORDER-001' for f in doc['findings'])
