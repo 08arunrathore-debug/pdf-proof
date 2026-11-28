@@ -17,7 +17,13 @@ def render_html(report):
         parts.append('<h3>Coverage</h3><table><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>')
         for name, coverage in doc['coverage'].items():
             parts.append(f'<tr><td>{e(name)}</td><td>{e(coverage["status"])}</td><td>{e(coverage["reason"])}</td></tr>')
-        parts.append('</tbody></table><h3>Findings</h3>')
+        parts.append('</tbody></table>')
+        if doc.get('page_coverage'):
+            parts.append('<h3>Page coverage</h3><ul>')
+            for page in doc['page_coverage']:
+                parts.append(f'<li>Page {e(page["page"])}: {e(page["reason"])}</li>')
+            parts.append('</ul>')
+        parts.append('<h3>Findings</h3>')
         if not doc['findings']:
             parts.append('<p>No findings reported. Check coverage before interpreting this result.</p>')
         else:

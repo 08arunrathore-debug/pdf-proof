@@ -229,3 +229,26 @@ def test_html_refuses_input_overwrite(tmp_path):
                              '--html', str(pdf)], capture_output=True)
     assert result.returncode == 2 and pdf.read_bytes() == before
     assert not (tmp_path / 'out.json').exists()
+
+
+def test_empty_native_text_and_link_inventory_are_reported(tmp_path):
+    import pikepdf
+
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page(page_size=(100, 100))
+    page.obj.Annots = pikepdf.Array([pdf.make_indirect(pikepdf.Dictionary(
+        Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Link, Rect=pikepdf.Array([0, 0, 10, 10])))])
+    path = tmp_path / 'empty.pdf'
+    pdf.save(path)
+    pdf.close()
+    report = tmp_path / 'report.json'
+    html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path),
+                             '--checks', 'accessibility', '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    doc = json.loads(report.read_text())['documents'][0]
+    assert doc['inventory']['link_annotations'] == 1
+    assert doc['inventory']['embedded_file_contents_inspected'] is False
+    assert doc['page_coverage'] == [{'page': 1, 'reason': 'no_native_text_ocr_disabled'}]
+    assert 'no_native_text_ocr_disabled' in html.read_text()
+    assert doc['coverage']['privacy']['reason'] == 'not_requested'
