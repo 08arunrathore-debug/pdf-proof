@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdf-proof-spike"
+version = "0.1.0"
+description = "Feasibility fixtures for PDF Proof"
+requires-python = ">=3.10"
+dependencies = ["pikepdf==10.18.3", "pypdfium2==5.15.2"]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0"]
+
+[tool.setuptools.packages.find]
+include = ["spike*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
