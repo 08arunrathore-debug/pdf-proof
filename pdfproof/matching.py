@@ -14,28 +14,39 @@ def counts(text, terms, mode):
     return [text.count(term) if term else 0 for term in terms]
 
 
-def normalized_with_spans(text, *, max_characters=4096):
-    """Normalize with conservative source ranges, or return None for large inputs.
+def normalized_with_spans(text, *, max_characters=1000000, max_cluster=128):
+    """Map NFKC/casefold text to conservative source spans in linear-sized work.
 
-    Prefix normalization handles combining sequences and case-fold expansions without
-    assuming one input character maps to one normalized character. The explicit cap
-    bounds the quadratic prefix work. Whitespace and changed spans may be overinclusive.
+    Base characters and their following Unicode marks are normalized together.
+    Normalizing across other boundaries (for example Hangul Jamo) may differ;
+    the whole-text comparison rejects such cases instead of guessing offsets.
     """
     if len(text) > max_characters:
         return None
-    previous = ''
+    out = []
     spans = []
-    for i in range(len(text)):
-        current = normalize(text[:i + 1])
-        common = 0
-        while common < min(len(previous), len(current)) and previous[common] == current[common]:
-            common += 1
-        if common < len(spans):
-            start = spans[common][0]
-        elif spans:
-            start = spans[-1][1]
-        else:
-            start = 0
-        spans = spans[:common] + [(start, i + 1)] * (len(current) - common)
-        previous = current
-    return previous, spans
+    pending_space = None
+    index = 0
+    while index < len(text):
+        start = index
+        index += 1
+        while index < len(text) and unicodedata.category(text[index]).startswith('M'):
+            index += 1
+            if index - start > max_cluster:
+                return None
+        chunk = unicodedata.normalize('NFKC', text[start:index]).casefold()
+        for char in chunk:
+            if char.isspace():
+                if out:
+                    pending_space = (pending_space[0] if pending_space else start, index)
+            else:
+                if pending_space is not None:
+                    out.append(' ')
+                    spans.append(pending_space)
+                    pending_space = None
+                out.append(char)
+                spans.append((start, index))
+    normalized = ''.join(out)
+    if normalized != normalize(text):
+        return None
+    return normalized, spans
