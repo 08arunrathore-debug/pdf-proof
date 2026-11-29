@@ -16,7 +16,7 @@ def rectangle(obj):
         return False
     if not raw.FPDFPageObj_GetFillColor(obj.raw, *(ctypes.byref(v) for v in rgba)):
         return False
-    if [x.value for x in rgba] != [0, 0, 0, 255]:
+    if rgba[3].value != 255:
         return False
     if raw.FPDFPath_CountSegments(obj.raw) != 5:
         return False
@@ -56,7 +56,7 @@ def observe(page, page_findings, page_number):
                         output.append({'module': 'privacy', 'rule_id': 'PRIV-OVERLAY-001',
                                        'result_type': 'review', 'severity': 'high', 'source': 'page_graphics',
                                        'page': page_number, 'term_index': term_index, 'bounds': [box],
-                                       'description': 'A later black rectangle overlaps text containing a supplied term.',
+                                       'description': 'A later opaque filled rectangle overlaps text containing a supplied term.',
                                        'action': 'Review whether text remains recoverable and whether the rectangle obscures it.'})
         except ValueError:
             # Off-page or degenerate objects do not establish an overlap.
