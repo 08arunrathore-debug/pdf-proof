@@ -8,7 +8,7 @@ def test_rejects_xmp_doctype():
     pdf = pikepdf.Pdf.new()
     pdf.add_blank_page()
     pdf.Root.Metadata = pdf.make_stream(b'<!DOCTYPE x [<!ENTITY x "value">]><x>&x;</x>')
-    with pytest.raises(ValueError, match='unsupported XMP'):
+    with pytest.raises(ValueError, match='unsupported XML'):
         list(object_strings(pdf))
     pdf.close()
 
@@ -25,5 +25,15 @@ def test_rejects_cyclic_form_reference():
     page.obj.Resources = resources
     page.obj.Contents = pdf.make_stream(b'/Loop Do')
     with pytest.raises(ValueError, match='cyclic form'):
+        list(object_strings(pdf))
+    pdf.close()
+
+
+def test_rejects_utf16_encoded_dtd():
+    pdf = pikepdf.Pdf.new()
+    pdf.add_blank_page()
+    xml = '<!DOCTYPE x [<!ENTITY x "value">]><x>&x;</x>'.encode('utf-16')
+    pdf.Root.Metadata = pdf.make_stream(xml)
+    with pytest.raises(ValueError, match='unsupported XML'):
         list(object_strings(pdf))
     pdf.close()

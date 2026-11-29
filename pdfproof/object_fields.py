@@ -3,6 +3,18 @@ import pikepdf
 import xml.etree.ElementTree as ET
 
 
+def safe_xml(data):
+    """Parse a bounded UTF-8 XML stream without DTDs or entity declarations.
+
+    NUL bytes are rejected to prevent encoded declarations from bypassing the
+    byte-level checks; UTF-16/32 streams remain unsupported and fail closed.
+    """
+    if (len(data) > 8 * 1024 * 1024 or b'\x00' in data or
+            b'<!DOCTYPE' in data.upper() or b'<!ENTITY' in data.upper()):
+        raise ValueError('unsupported XML stream')
+    return ET.fromstring(data)
+
+
 def object_strings(pdf, *, max_nodes=10000, max_depth=64):
     """Yield (source, page, text) for selected fields; fail closed on limits."""
     visited = set()
@@ -47,19 +59,41 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
     for _, value in pdf.docinfo.items():
         if isinstance(value, pikepdf.String):
             yield ('document_info', None, str(value))
+    def rich_text(value, page_number):
+        nonlocal nodes
+        if isinstance(value, pikepdf.Stream):
+            data = value.read_bytes()
+        elif isinstance(value, pikepdf.String):
+            text = str(value)
+            if not text.lstrip().startswith('<'):
+                yield ('annotation_rich_text', page_number, text)
+                return
+            data = text.encode('utf-8')
+        else:
+            raise ValueError('unsupported rich-text representation')
+        root = safe_xml(data)
+        for element in root.iter():
+            nodes += 1
+            if nodes > max_nodes:
+                raise ValueError('object traversal limit')
+            for attribute in element.attrib.values():
+                yield ('annotation_rich_text', page_number, attribute)
+        yield ('annotation_rich_text', page_number, ''.join(root.itertext()))
+
     for page_number, page in enumerate(pdf.pages, 1):
         for annotation in page.obj.get('/Annots', []):
             for key, source in (('/Contents', 'annotation_contents'), ('/T', 'annotation_author'),
                                 ('/Subj', 'annotation_subject'), ('/RC', 'annotation_rich_text')):
                 value = annotation.get(key)
                 if value is not None:
-                    yield from value_strings(value, source, page_number)
+                    if key == '/RC':
+                        yield from rich_text(value, page_number)
+                    else:
+                        yield from value_strings(value, source, page_number)
     metadata = pdf.Root.get('/Metadata')
     if metadata is not None:
         data = metadata.read_bytes()
-        if len(data) > 8 * 1024 * 1024 or b'<!DOCTYPE' in data.upper() or b'<!ENTITY' in data.upper():
-            raise ValueError('unsupported XMP metadata')
-        root = ET.fromstring(data)
+        root = safe_xml(data)
         for element in root.iter():
             nodes += 1
             if nodes > max_nodes:

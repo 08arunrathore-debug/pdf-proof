@@ -632,3 +632,25 @@ def test_normalized_match_location_on_large_page(tmp_path):
     findings = json.loads(report.read_text())['documents'][0]['findings']
     match = next(f for f in findings if f['source'] == 'page_text')
     assert match['bounds'] is not None and len(match['bounds']) == 1
+
+
+def test_rich_text_stream_finds_terms_split_across_elements(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'comment.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        rich = pdf.make_stream(b'<p>SYNTHETIC-<b>ID-<i>48</i>26</b></p>')
+        pdf.pages[0].obj.Annots = pikepdf.Array([pdf.make_indirect(pikepdf.Dictionary(
+            Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Text,
+            Rect=pikepdf.Array([0, 0, 10, 10]), RC=rich))])
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('SYNTHETIC-ID-4826', encoding='utf-8')
+    report = tmp_path / 'report.json'; html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    finding = next(f for f in json.loads(report.read_text())['documents'][0]['findings']
+                   if f['source'] == 'annotation_rich_text')
+    assert finding['page'] == 1 and finding['count'] == 1
+    assert all('SYNTHETIC-ID-4826' not in x for x in (report.read_text(), html.read_text(), result.stderr.decode()))
