@@ -543,3 +543,22 @@ def test_approve_baseline_and_detect_later_changes(tmp_path):
     doc = json.loads(report.read_text())['documents'][0]
     assert doc['reading_order']['status'] == 'baseline_approval_mismatch'
     assert not any(f['rule_id'] == 'A11Y-ORDER-001' for f in doc['findings'])
+
+
+def test_normalized_match_location_on_large_page(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'long-page.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(
+            b'BT /F1 0.05 Tf 72 640 Td (' + b'x' * 5000 + b'SYNTHETIC-ID-4826) Tj ET')
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('synthetic-id-4826', encoding='utf-8')
+    report = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--match', 'normalized', '--out', str(report)], capture_output=True)
+    assert result.returncode == 2
+    findings = json.loads(report.read_text())['documents'][0]['findings']
+    match = next(f for f in findings if f['source'] == 'page_text')
+    assert match['bounds'] is not None and len(match['bounds']) == 1
