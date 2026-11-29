@@ -102,3 +102,5 @@ jobs:
 ```
 
 Provisioning and protecting the terms file is the CI owner's responsibility. Do not upload the terms file or unreviewed reports as public artifacts. This job does not check the excluded sources listed above.
+
+The `real-verapdf` CI job downloads and checksum-verifies veraPDF 1.30.4 and the public corpus pass/fail fixtures before running the real validator test on Linux, Windows and macOS. It requires Java and network access during CI setup; PDF Proof does not download the validator during a scan. See the [corpus evidence](docs/verapdf-corpus-validation.md) for provenance and local results.

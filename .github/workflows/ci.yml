@@ -28,3 +28,25 @@ jobs:
         run: python -m build --wheel
       - name: Verify wheel in a fresh environment
         run: python scripts/smoke_wheel.py
+
+  real-verapdf:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Python dependencies
+        run: python -m pip install '.[test]'
+      - name: Install pinned veraPDF and corpus fixtures
+        run: python scripts/prepare_verapdf_ci.py
+      - name: Validate public PDF/UA-1 fixtures
+        run: python -m pytest -q tests/test_verapdf.py::test_real_corpus_when_configured
