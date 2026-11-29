@@ -36,6 +36,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     check = sub.add_parser('check', help='inventory PDFs and record inspection coverage')
     check.add_argument('input', type=Path)
+    check.add_argument('--scope', choices=('full', 'native-text'), default='full', help='declared inspection scope')
     check.add_argument('--checks', default='privacy,accessibility')
     check.add_argument('--verapdf', type=Path, help='path to veraPDF 1.30.4 executable (PDF/UA-1)')
     check.add_argument('--baseline-approval', type=Path, help='approval manifest for the baseline PDF')
@@ -74,6 +75,8 @@ def main(argv=None):
         parser.error('input must be an existing file or directory')
     if not files:
         parser.error('no PDF files found')
+    if args.scope == 'native-text' and (checks != {'privacy'} or not args.terms):
+        parser.error('native-text scope requires privacy only and a terms file')
     if args.baseline_approval and not args.baseline:
         parser.error('--baseline-approval requires --baseline')
     if args.verapdf and 'accessibility' not in checks:
@@ -115,7 +118,7 @@ def main(argv=None):
                 raise ValueError('invalid approval')
         except (OSError, UnicodeError, ValueError, KeyError, TypeError):
             parser.error('baseline approval is unreadable or incompatible')
-    documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, timeout=args.timeout) for p in files]
+    documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, scope=args.scope, timeout=args.timeout) for p in files]
     if approval_hash is not None:
         for document in documents:
             order = document.get('reading_order', {})

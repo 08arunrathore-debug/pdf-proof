@@ -1,5 +1,6 @@
 """Constrained reading-order comparison using the experimental tag resolver."""
 from difflib import SequenceMatcher
+from collections import Counter
 from pathlib import Path
 import pikepdf
 
@@ -29,4 +30,7 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
         changes.append({'change': tag,
                         'before': [{'page': x['page'], 'mcid': x['mcid']} for x in before[a0:a1]],
                         'after': [{'page': x['page'], 'mcid': x['mcid']} for x in after[b0:b1]]})
-    return changes, [{'page': item['page'], 'mcid': item['mcid']} for item in after]
+    classification = ('unchanged' if not changes else
+                      'order_changed' if Counter(x['text'] for x in before) == Counter(x['text'] for x in after)
+                      else 'content_or_order_changed')
+    return changes, [{'page': item['page'], 'mcid': item['mcid']} for item in after], classification

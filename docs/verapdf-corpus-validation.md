@@ -1,0 +1,22 @@
+# veraPDF corpus validation
+
+Verified locally on Linux with veraPDF 1.30.4 (core and validation-model 1.30.4) and Java 25. The public [veraPDF corpus](https://github.com/veraPDF/veraPDF-corpus) is licensed CC BY 4.0; these files are referenced, not redistributed here. Source commit: `bb75f4f0073d9350dfd058c0162a367e6fadf25e`.
+
+| Fixture | SHA-256 | Expected and observed |
+|---|---|---|
+| [7.2-t02-pass-a.pdf](https://github.com/veraPDF/veraPDF-corpus/blob/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t02-pass-a.pdf) | `d23e975cd682506ff027f16a56ae00e19abbfce47083881def90c003bc1da000` | veraPDF exit 0; no failed rules; runner completed with no findings |
+| [7.2-t02-fail-a.pdf](https://github.com/veraPDF/veraPDF-corpus/blob/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t02-fail-a.pdf) | `13b1bb2783599efec203a9080a4233d71c6e45d9f2a8403fdaa7e61049f37500` | veraPDF exit 1; rule `ISO 14289-1:2014`, clause `7.2`, test `2`, 3 failed checks; runner completed with `veraPDF:7.2:2` count 3 |
+
+The command used for each downloaded fixture was:
+
+```sh
+verapdf --format xml --flavour ua1 /path/to/fixture.pdf > report.xml
+```
+
+The runner parsed both actual XML outputs. A failed PDF/UA rule is a completed validation with a finding; a missing executable, version mismatch, timeout, invalid output, or execution failure is an incomplete validation. Windows and macOS execution of the real validator has not yet been verified.
+
+## Reading-order observations
+
+With the current `tag-order-v1` resolver, comparing the generated `approved.pdf` to itself resolved 2 blocks with no changes; comparing `order-swapped.pdf` against it resolved 2 blocks with 2 change groups. The public `7.2-t02-pass-a.pdf` compared to itself resolved 4 blocks with no changes. The locally supplied `BPG-Math-in-PDF.pdf` compared to itself returned `unsupported nested content`; it was not included in this repository or treated as a successful comparison. No screen-reader or human review is implied by these machine checks.
+
+Comparisons whose complete unique text-block sets are equal but whose sequence differs are labelled `order_changed`. Changes to the text-block set are labelled `content_or_order_changed`, because a content revision may also move blocks. Duplicate text blocks or unsupported nested content remain unresolved. The resolver itself has not changed, so existing `tag-order-v1` approval manifests remain compatible. If resolver semantics change in a future version, create a new approval manifest after the reviewer rechecks the intended order.

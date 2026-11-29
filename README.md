@@ -31,7 +31,7 @@ The coordinate spike in `spike/geometry.py` maps PDF user-space rectangles throu
 
 After installation, run `pdfproof check fixtures/ --checks privacy --out report.json` to inventory a file or a directory. Each PDF runs in a separate process with a 30-second default timeout, a 100 MiB file limit and a 1,000-page limit. The JSON includes a SHA-256 fingerprint, basic object presence and coverage for both modules. A malformed PDF does not prevent subsequent files from being inventoried. Output is written via a temporary file and replaced atomically.
 
-The preview performs the limited checks described below: requested modules are marked partial (or failed when inventory fails), unrequested modules are marked skipped, and the command returns exit code 2. Inventory presence does not imply that object contents were inspected. Limits are provisional and not measured pilot defaults; process separation is not a security sandbox. Folder inspection is nonrecursive.
+The default full-scope preview marks requested modules partial (or failed when inventory fails), and returns exit code 2. An explicitly selected native-text-only workflow can complete within its narrower scope, as described below. Unrequested modules are skipped. Inventory presence does not imply that object contents were inspected. Limits are provisional and not measured pilot defaults; process separation is not a security sandbox. Folder inspection is nonrecursive.
 
 The privacy preview accepts `--terms terms.txt` with one case-sensitive exact term per UTF-8 line (up to 1 MiB and 1,000 distinct terms). It reports counts by page and term index without including term values. This checks native page text, document information strings, annotation contents, author, subject and string rich text, selected form values (including arrays and names), ActualText on reachable structure elements, document XMP text and attributes, and marked-content ActualText in page streams and nested form XObjects. Other metadata streams, rich-text streams, annotation and form fields, and image text are not yet covered. XMP document types and external entities are rejected; decoded metadata is limited to 8 MiB after decompression. Object traversal is bounded and errors fail the inspection. Privacy coverage therefore remains partial even if no match is found, and the exit status remains 2. Keep the terms file private and avoid putting sensitive values in input or output filenames.
 
@@ -45,7 +45,7 @@ The inventory counts page link annotations and embedded-file references in name 
 
 The accessibility preview reports a missing or empty document language and the absence of a structure-tree entry as document-level review findings. Presence alone does not establish that a language value or tag tree is valid. These are PDF Proof's own preliminary checks, not veraPDF rule results or PDF/UA validation; general reading-order comparison and accessibility coverage remain incomplete.
 
-For exact native page-text matches, findings may include `bounds`: one normalized bounding box per occurrence in displayed page coordinates (top-left origin, clipped to the visible page). Bounds are null if location extraction fails, cannot be verified, disagrees with the match count, or exceeds 100 occurrences on a page. These rectangles locate extracted text; they do not by themselves prove that an overlay exists or obscures the text.
+For exact native page-text matches, findings may include `bounds`: one normalized bounding box per occurrence in displayed page coordinates (top-left origin), when the glyph bounds are fully within the page and mapping checks succeed. Bounds are null if location extraction fails, cannot be verified, disagrees with the match count, or exceeds 100 occurrences on a page. These rectangles describe glyph geometry; they do not prove final visibility, or that an overlay exists or obscures the text. Explicitly clipped, invisible, off-page and unresolved form text is reported without bounds.
 
 ## Build and installation checks
 
@@ -53,12 +53,52 @@ To build a wheel, run `python -m pip install build` and `python -m build --wheel
 
 For a supervised local evaluation, see the [private pilot runbook](docs/private-pilot.md). The pilot workflow remains a preview; its experimental baseline comparison does not cover general PDFs or full accessibility checks.
 
-For an experimental reading-order comparison, provide an already reviewer-approved PDF with `--checks accessibility --baseline approved.pdf`. To explicitly record approval, run `pdfproof approve-baseline approved.pdf --out approved.json --confirm-approved` after human review, then include `--baseline-approval approved.json` with the check. The approval stores a fingerprint and resolver version, not document text; a changed baseline reports a mismatch. Supplying a PDF without an approval remains an experimental comparison. Nested structure elements and selected direct page MCIDs with `Tj` or `TJ` text are supported; nested content streams and replacement text remain unsupported. Changed text or order generates a review item with page/MCID references and no paragraph text. An unsupported structure or unreadable baseline reports `unresolved_tag_mapping_or_baseline`; it does not mean the order is unchanged. Duplicate text is marked unresolved; legitimate revisions and complex content can make alignment ambiguous. Full reading-order mapping is still incomplete, and exit code remains 2.
+For an experimental reading-order comparison, provide an already reviewer-approved PDF with `--checks accessibility --baseline approved.pdf`. To explicitly record approval, run `pdfproof approve-baseline approved.pdf --out approved.json --confirm-approved` after human review, then include `--baseline-approval approved.json` with the check. The approval stores a fingerprint and resolver version, not document text; a changed baseline reports a mismatch. Supplying a PDF without an approval remains an experimental comparison. Nested structure elements and selected direct page MCIDs with `Tj` or `TJ` text are supported; nested content streams and replacement text remain unsupported. Changed text or order generates a review item with page/MCID references and no paragraph text. An unsupported structure or unreadable baseline reports an explicit unresolved or unavailable reason; it does not mean the order is unchanged. Duplicate text is marked unresolved; legitimate revisions and complex content can make alignment ambiguous. Full reading-order mapping is still incomplete, and exit code remains 2.
 
 
 Optional machine validation: install veraPDF **1.30.4** separately, then supply `--checks accessibility --verapdf /path/to/verapdf` (on Windows, supply the installed executable or launcher path). PDF Proof requests its PDF/UA-1 profile and retains rule identifiers and failed-check counts, without copying validator descriptions or document content. A missing validator, timeout, wrong version, malformed output, or unexpected profile is reported as a failed validator stage. Overall accessibility coverage remains partial: machine checks do not replace human review or complete reading-order mapping, and the CLI continues to exit 2. The default timeout applies separately to the inventory worker and validator. veraPDF is a separately installed dependency with its own license; consult [veraPDF documentation](https://docs.verapdf.org/).
 
 
-`--fail-on` sets the severity threshold for confirmed matches and veraPDF findings; review items remain for human decision. Results include per-stage coverage and a policy outcome. Incomplete required coverage takes precedence over blocking findings (exit 2); completed checks return 1 for blocking findings or 0 otherwise. Current modules remain partial, so this preview continues to return 2. Supplied terms in document paths are redacted; if a supplied term would still occur in either serialized report, both reports are withheld and the command returns 2.
+`--fail-on` sets the severity threshold for confirmed matches and veraPDF findings; review items remain for human decision. Results include per-stage coverage and a policy outcome. Incomplete required coverage takes precedence over blocking findings (exit 2); completed checks return 1 for blocking findings or 0 otherwise. Full-scope modules remain partial and return 2. The native-text-only workflow below can return 0 or 1 within its stated scope. Supplied terms in document paths are redacted; if a supplied term would still occur in either serialized report, both reports are withheld and the command returns 2.
 
 A limited overlay review detects opaque black rectangular path objects painted after text that overlaps a located exact match. It does not determine final visual coverage, account for clipping or blending, or inspect nested form graphics. A rectangle by itself is not a confirmed leak; the underlying term remains a separate confirmed finding.
+
+## Scoped native-text release gate
+
+For a narrow check of supplied terms in native page text, run:
+
+```sh
+pdfproof check release.pdf --checks privacy --scope native-text --terms private-terms.txt --out report.json --html report.html
+```
+
+Exit 0 means no blocking match and completed coverage **only for native page text**; exit 1 means a blocking match with completed scoped coverage; exit 2 means a required stage failed or was incomplete, even if a blocking match was also found. This scope does not inspect metadata, form fields, annotations, ActualText, OCR, or accessibility. Image-bearing pages, nested forms and pages with no extracted native text are incomplete. It must not be treated as proof that all sensitive content is gone. The default `full` scope remains incomplete. A CI step may run the command above and use its exit status, provided the team has accepted this restricted scope.
+
+| Coverage | Native-text scope | Default full scope |
+|---|---|---|
+| Native page text / supplied terms | Required | Inspected |
+| Metadata, annotations, forms and replacement text | Skipped | Selected fields inspected; partial |
+| Image content / OCR | Not inspected; image-bearing pages incomplete | Not inspected |
+| Reading order / veraPDF | Not requested | Optional; partial |
+| Embedded payloads / prior revisions | Outside scope | Outside scope |
+
+See [veraPDF corpus validation](docs/verapdf-corpus-validation.md) for pinned fixture provenance and real runner results.
+
+A [sanitized sample JSON report](docs/sample-native-text.json) and [offline HTML report](docs/sample-native-text.html) show a successful native-text-only run on the synthetic approved fixture. They are examples of the restricted scope, not evidence that a real document is free of sensitive content.
+
+Example GitHub Actions job for the narrow native-text gate, assuming `release.pdf` and a privately provisioned `private-terms.txt` already exist in the job workspace:
+
+```yaml
+jobs:
+  scoped-pdf-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install .
+      # Build release.pdf and provision private-terms.txt securely before this step.
+      - run: pdfproof check release.pdf --checks privacy --scope native-text --terms private-terms.txt --out report.json --html report.html
+```
+
+Provisioning and protecting the terms file is the CI owner's responsibility. Do not upload the terms file or unreviewed reports as public artifacts. This job does not check the excluded sources listed above.

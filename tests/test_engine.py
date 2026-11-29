@@ -337,7 +337,7 @@ def test_missing_order_baseline_reports_unresolved(tmp_path):
                              '--checks', 'accessibility', '--baseline', str(tmp_path / 'missing.pdf'),
                              '--out', str(report)], capture_output=True)
     assert result.returncode == 2
-    assert json.loads(report.read_text())['documents'][0]['reading_order']['status'] == 'unresolved_tag_mapping_or_baseline'
+    assert json.loads(report.read_text())['documents'][0]['reading_order']['status'] == 'baseline_unavailable'
 
 
 def test_xmp_and_nested_form_actualtext_are_inspected(tmp_path):
@@ -543,3 +543,73 @@ def test_approve_baseline_and_detect_later_changes(tmp_path):
     doc = json.loads(report.read_text())['documents'][0]
     assert doc['reading_order']['status'] == 'baseline_approval_mismatch'
     assert not any(f['rule_id'] == 'A11Y-ORDER-001' for f in doc['findings'])
+
+
+def test_order_change_is_distinguished_from_content_edit(tmp_path):
+    generate(tmp_path)
+    baseline = tmp_path / 'approved.pdf'
+    output = tmp_path / 'out.json'
+    def inspect(candidate):
+        subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(candidate), '--checks', 'accessibility',
+                        '--baseline', str(baseline), '--out', str(output)], capture_output=True)
+        doc = json.loads(output.read_text())['documents'][0]
+        return next(f for f in doc['findings'] if f['rule_id'] == 'A11Y-ORDER-001')
+    assert inspect(tmp_path / 'order-swapped.pdf')['classification'] == 'order_changed'
+    import pikepdf
+    revised = tmp_path / 'revised.pdf'
+    with pikepdf.open(baseline) as pdf:
+        page = pdf.pages[0]
+        page.obj.Contents = pdf.make_stream(bytes(page.obj.Contents.read_bytes()).replace(b'First paragraph', b'Revised paragraph'))
+        pdf.save(revised)
+    assert inspect(revised)['classification'] == 'content_or_order_changed'
+
+
+def test_offpage_invisible_term_is_detected_without_visible_bounds(tmp_path):
+    import pikepdf
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page(page_size=(100, 100))
+    page.obj.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=pikepdf.Dictionary(
+        Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name.Helvetica)))
+    page.obj.Contents = pdf.make_stream(b'BT /F1 12 Tf 3 Tr -50 50 Td (OFFPAGE-SECRET-492) Tj ET')
+    path = tmp_path / 'offpage.pdf'; pdf.save(path); pdf.close()
+    terms = tmp_path / 'terms.txt'; terms.write_text('OFFPAGE-SECRET-492', encoding='utf-8')
+    report = tmp_path / 'report.json'; html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    findings = json.loads(report.read_text())['documents'][0]['findings']
+    finding = next(f for f in findings if f['source'] == 'page_text')
+    assert finding['count'] == 1 and finding['bounds'] is None
+    assert all('OFFPAGE-SECRET-492' not in value for value in (report.read_text(), html.read_text(), result.stderr.decode()))
+
+
+def test_invisible_onpage_text_has_no_visible_bounds(tmp_path):
+    import pikepdf
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page(page_size=(200, 100))
+    page.obj.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=pikepdf.Dictionary(
+        Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name.Helvetica)))
+    page.obj.Contents = pdf.make_stream(b'BT /F1 12 Tf 3 Tr 20 50 Td (HIDDEN-ID-618) Tj ET')
+    path = tmp_path / 'hidden.pdf'; pdf.save(path); pdf.close()
+    terms = tmp_path / 'terms.txt'; terms.write_text('HIDDEN-ID-618', encoding='utf-8')
+    output = tmp_path / 'out.json'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                    '--terms', str(terms), '--out', str(output)], capture_output=True)
+    finding = next(f for f in json.loads(output.read_text())['documents'][0]['findings'] if f['source'] == 'page_text')
+    assert finding['count'] == 1 and finding['bounds'] is None
+
+
+def test_duplicate_reading_order_anchors_are_explicitly_ambiguous(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'duplicates.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        page.obj.Contents = pdf.make_stream(page.obj.Contents.read_bytes().replace(b'Second paragraph', b'First paragraph'))
+        pdf.save(path)
+    report = tmp_path / 'report.json'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'accessibility',
+                    '--baseline', str(path), '--out', str(report)], capture_output=True)
+    doc = json.loads(report.read_text())['documents'][0]
+    assert doc['reading_order']['status'] == 'ambiguous_duplicate_blocks'
+    assert doc['coverage']['accessibility']['stages']['reading_order']['status'] == 'failed'
