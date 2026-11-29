@@ -1,0 +1,67 @@
+{
+  "schema_version": "0.1",
+  "documents": [
+    {
+      "sha256": "29edd648b1740ad05e49df4debc58d7d03b4592560b6c588e840bf80617e6188",
+      "inventory": {
+        "pages": 1,
+        "tagged": true,
+        "language_present": true,
+        "attachments_present": false,
+        "bookmarks_present": false,
+        "link_annotations": 0,
+        "embedded_references_by_source": {
+          "name_tree": 0,
+          "catalog_associated": 0,
+          "page_associated": 0,
+          "file_annotations": 0
+        },
+        "embedded_file_contents_inspected": false,
+        "attachment_inventory_scope": "name_tree_catalog_page_and_file_annotations"
+      },
+      "findings": [],
+      "page_coverage": [],
+      "scope": "native-text",
+      "reading_order": {
+        "status": "not_requested",
+        "sequence": null,
+        "approval": "not_requested"
+      },
+      "file": "fixtures/approved.pdf",
+      "coverage": {
+        "privacy": {
+          "status": "completed",
+          "reason": "native_text_scope_completed",
+          "scope": "known_terms_in_native_page_text",
+          "stages": {
+            "native_text": {
+              "status": "completed",
+              "reason": "native_text_extracted"
+            },
+            "object_fields": {
+              "status": "skipped",
+              "reason": "outside_selected_scope"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "outside_selected_scope"
+            },
+            "overlay_assessment": {
+              "status": "skipped",
+              "reason": "outside_selected_scope"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "skipped",
+          "reason": "not_requested"
+        }
+      }
+    }
+  ],
+  "policy": {
+    "status": "passed",
+    "blocking_findings": false,
+    "threshold": "high"
+  }
+}

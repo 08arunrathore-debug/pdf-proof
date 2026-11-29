@@ -18,7 +18,7 @@ from .inventory import attachments
 from .overlays import observe
 
 
-def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, output):
+def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, scope, output):
     try:
         file = Path(path)
         if file.stat().st_size > max_bytes:
@@ -47,7 +47,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             inventory.update(attachments(pdf))
             inventory['attachments_present'] = (inventory['attachments_present'] or
                                                 any(inventory['embedded_references_by_source'].values()))
-            if 'privacy' in checks and terms:
+            if 'privacy' in checks and terms and scope != 'native-text':
                 for source, page_number, text in object_strings(pdf):
                     for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                         if count:
@@ -58,7 +58,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                              'description': 'A supplied term was found in a PDF field.',
                                              'action': 'Remove the sensitive content in the source document and export again.'})
         if checks:
-            discovery = ContactDiscovery() if 'privacy' in checks else None
+            discovery = ContactDiscovery() if 'privacy' in checks and scope != 'native-text' else None
             page_coverage = []
             document = pdfium.PdfDocument(file)
             try:
@@ -67,19 +67,37 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                     text_page = page.get_textpage()
                     try:
                         text = text_page.get_text_range()
-                        if not text.strip():
+                        if not text.strip() or scope == 'native-text':
                             image_detected = False
-                            for obj_index, obj in enumerate(page.get_objects(max_depth=15)):
+                            form_detected = False
+                            text_mapping_unresolved = False
+                            for obj_index, obj in enumerate(page.get_objects(max_depth=15, textpage=text_page)):
                                 if obj_index >= 10000:
                                     raise ValueError('page object limit')
                                 if obj.type == pdfium_raw.FPDF_PAGEOBJ_IMAGE:
                                     image_detected = True
-                            reason = ('no_native_text_image_detected_ocr_disabled' if image_detected
-                                      else 'no_native_text_ocr_disabled')
-                            page_coverage.append({'page': page_index + 1, 'reason': reason})
+                                if obj.type == pdfium_raw.FPDF_PAGEOBJ_FORM:
+                                    form_detected = True
+                                if scope == 'native-text' and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
+                                    try:
+                                        obj_text = obj.extract()
+                                        if not obj_text or '\ufffd' in obj_text or obj_text not in text:
+                                            text_mapping_unresolved = True
+                                    except Exception:
+                                        text_mapping_unresolved = True
+                            if scope == 'native-text' and image_detected:
+                                page_coverage.append({'page': page_index + 1, 'reason': 'image_content_not_inspected'})
+                            elif scope == 'native-text' and form_detected:
+                                page_coverage.append({'page': page_index + 1, 'reason': 'nested_form_outside_scope'})
+                            elif scope == 'native-text' and text_mapping_unresolved:
+                                page_coverage.append({'page': page_index + 1, 'reason': 'text_mapping_unresolved'})
+                            elif not text.strip():
+                                reason = ('no_native_text_image_detected_ocr_disabled' if image_detected
+                                          else 'no_native_text_ocr_disabled')
+                                page_coverage.append({'page': page_index + 1, 'reason': reason})
                         if discovery is not None:
                             findings.extend(discovery.inspect_page(text, page_index + 1))
-                        match_counts = counts(text, terms if discovery is not None else (), match_mode)
+                        match_counts = counts(text, terms if 'privacy' in checks else (), match_mode)
                         mapping = normalized_with_spans(text) if match_mode == 'normalized' and any(match_counts) else None
                         for term_index, count in enumerate(match_counts, 1):
                             if count:
@@ -100,7 +118,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                     except Exception:
                                         finding['bounds'] = None
                                 findings.append(finding)
-                        if discovery is not None:
+                        if discovery is not None and scope != 'native-text':
                             findings.extend(observe(page, [f for f in findings if f.get('page') == page_index + 1], page_index + 1))
                     finally:
                         text_page.close()
@@ -111,28 +129,38 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
         order_sequence = None
         if baseline is not None and 'accessibility' in checks:
             try:
-                changes, order_sequence = compare_order(file, baseline, max_bytes=max_bytes, max_pages=max_pages)
+                changes, order_sequence, classification = compare_order(file, baseline, max_bytes=max_bytes, max_pages=max_pages)
                 order_status = 'compared'
                 if changes:
                     findings.append({'module': 'accessibility', 'rule_id': 'A11Y-ORDER-001',
                                      'result_type': 'review', 'severity': 'high', 'source': 'tag_structure',
                                      'page': None, 'description': 'Tagged reading order or content changed.',
                                      'action': 'Compare the tagged sequence against the approved document.',
-                                     'changes': changes})
+                                     'changes': changes, 'classification': classification})
+            except OSError:
+                order_status = 'baseline_unavailable'
+            except ValueError as exc:
+                order_status = {
+                    'ambiguous duplicate blocks': 'ambiguous_duplicate_blocks',
+                    'unsupported nested content': 'unsupported_nested_content',
+                    'unsupported nested content operator': 'unsupported_nested_content',
+                    'baseline size limit': 'baseline_size_limit',
+                    'baseline page limit': 'baseline_page_limit',
+                }.get(str(exc), 'unresolved_tag_mapping')
             except Exception:
-                order_status = 'unresolved_tag_mapping_or_baseline'
+                order_status = 'unresolved_tag_mapping'
         output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings,
-                    'page_coverage': page_coverage, 'reading_order': {'status': order_status, 'sequence': order_sequence,
+                    'page_coverage': page_coverage, 'scope': scope, 'reading_order': {'status': order_status, 'sequence': order_sequence,
                                                                    'approval': 'not_verified' if baseline is not None else 'not_requested'}})
     except Exception:
         # Parser exceptions may include document-derived values; never serialize them.
         output.put({'error': 'unreadable_or_invalid_pdf'})
 
 
-def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
+def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, scope='full', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
     ctx = multiprocessing.get_context('spawn')
     output = ctx.Queue(maxsize=1)
-    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, match_mode, baseline, output))
+    process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, match_mode, baseline, scope, output))
     process.start()
     try:
         result = output.get(timeout=timeout)
@@ -144,13 +172,36 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, t
     output.close()
     output.join_thread()
     result['file'] = str(path)
+    result['scope'] = scope
     result['coverage'] = {
         name: {'status': ('failed' if 'error' in result else 'partial') if name in checks else 'skipped',
                'reason': (result.get('error', 'validation_and_reading_order_incomplete' if name == 'accessibility' else 'inspection_incomplete') if name in checks else 'not_requested')}
         for name in ('privacy', 'accessibility')
     }
     result.setdefault('findings', [])
-    if 'privacy' in checks and 'error' not in result:
+    if 'privacy' in checks and 'error' in result and scope == 'native-text':
+        result['coverage']['privacy']['scope'] = 'known_terms_in_native_page_text'
+        result['coverage']['privacy']['stages'] = {
+            'native_text': {'status': 'failed', 'reason': result['error']},
+            'object_fields': {'status': 'skipped', 'reason': 'outside_selected_scope'},
+            'ocr': {'status': 'skipped', 'reason': 'outside_selected_scope'},
+            'overlay_assessment': {'status': 'skipped', 'reason': 'outside_selected_scope'},
+        }
+    if 'privacy' in checks and 'error' not in result and scope == 'native-text':
+        reasons = result.get('page_coverage', [])
+        result['coverage']['privacy'] = {
+            'status': 'partial' if reasons else 'completed',
+            'reason': 'unsupported_page_content' if reasons else 'native_text_scope_completed',
+            'scope': 'known_terms_in_native_page_text',
+            'stages': {
+                'native_text': {'status': 'partial' if reasons else 'completed',
+                                'reason': 'unsupported_page_content' if reasons else 'native_text_extracted'},
+                'object_fields': {'status': 'skipped', 'reason': 'outside_selected_scope'},
+                'ocr': {'status': 'skipped', 'reason': 'outside_selected_scope'},
+                'overlay_assessment': {'status': 'skipped', 'reason': 'outside_selected_scope'},
+            },
+        }
+    if 'privacy' in checks and 'error' not in result and scope != 'native-text':
         result['coverage']['privacy']['stages'] = {
             'native_text': {'status': 'completed', 'reason': 'native_text_extracted'},
             'object_fields': {'status': 'partial', 'reason': 'unsupported_fields_remain'},

@@ -27,6 +27,8 @@ def render_html(report):
             parts.append(f'<p>Embedded-file references by source: {e(inventory.get("embedded_references_by_source", {}))}; contents inspected: {e(inventory.get("embedded_file_contents_inspected", False))}.</p>')
         parts.append('<h3>Coverage</h3><table><thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead><tbody>')
         for name, coverage in doc['coverage'].items():
+            if coverage.get('scope'):
+                parts.append(f'<tr><td>{e(name)} scope</td><td colspan="2">{e(coverage["scope"])}</td></tr>')
             parts.append(f'<tr><td>{e(name)}</td><td>{e(coverage["status"])}</td><td>{e(coverage["reason"])}</td></tr>')
             for stage, detail in coverage.get('stages', {}).items():
                 parts.append(f'<tr><td>{e(name)} / {e(stage)}</td><td>{e(detail["status"])}</td><td>{e(detail["reason"])}</td></tr>')
@@ -45,7 +47,7 @@ def render_html(report):
                 location = f'Page {finding["page"]}' if finding.get('page') is not None else 'Document'
                 details = f'{finding.get("description", "")} Count: {finding.get("count", 1)}. {finding.get("action", "")}'
                 if finding.get('changes'):
-                    details += f' Changed block references: {finding["changes"]}.'
+                    details += f' Classification: {finding.get("classification", "unresolved")}. Changed block references: {finding["changes"]}.'
                 if finding.get('bounds'):
                     details += f' Normalized bounds: {finding["bounds"]}.'
                 parts.append(f'<tr><td>{e(finding["rule_id"])}</td><td>{e(finding["severity"])} / {e(finding["result_type"])}</td><td>{e(location)} / {e(finding["source"])}</td><td>{e(details)}</td></tr>')

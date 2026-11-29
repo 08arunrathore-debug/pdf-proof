@@ -1,6 +1,6 @@
 # Private pilot runbook
 
-This is a preparation guide for a supervised, local pilot. PDF Proof is a preview: privacy and accessibility coverage are incomplete, veraPDF and general baseline comparison are not integrated, and every check currently exits with code **2**. Do not use it as the sole basis for approving or blocking a release. The full export–check–fix–rerun workflow and paid-pilot goals in the build plan have not yet been validated with users.
+This is a preparation guide for a supervised, local pilot. PDF Proof is a preview: privacy and accessibility coverage are incomplete, veraPDF is optional and general baseline comparison remains incomplete. Full-scope checks currently exit with code **2**; the explicitly selected native-text-only workflow can return 0 or 1 within its limited scope. Do not use it as the sole basis for approving or blocking a release. The complete export–check–fix–rerun workflow and paid-pilot goals in the build plan have not yet been validated with users.
 
 ## Before the session
 
@@ -68,3 +68,13 @@ Consent to share these aggregate notes: yes / no
 ```
 
 Pilot completion, repeat use, purchase interest, reviewer-confirmed precision, and the usability of the full baseline workflow require actual participant evidence. Record the number of documents and the method alongside any rate; do not describe targets as measured outcomes.
+
+## Native-text-only CI exercise
+
+After approving the narrow scope for the pilot, the following command checks only supplied terms in PDFium-extracted native page text. It does not inspect metadata, comments, form fields, replacement text, images, OCR, or accessibility. Image-bearing pages, nested forms, unresolved native-text object mappings, and pages without native text cause incomplete coverage. A `0` is clear only within this scope, `1` means a blocking term match with completed scoped coverage, and `2` means required coverage was incomplete or failed.
+
+```sh
+pdfproof check fixtures/defective.pdf --checks privacy --scope native-text --terms synthetic-terms.txt --out native.json --html native.html
+```
+
+The synthetic defective fixture returns 1; replace `defective.pdf` with `corrected.pdf` to get 0. Do not treat a scoped pass as proof that sensitive values have been removed from the full PDF. Reports disclose the scope and per-stage coverage.

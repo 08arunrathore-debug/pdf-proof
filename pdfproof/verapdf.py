@@ -9,13 +9,17 @@ VERSION = '1.30.4'
 MAX_REPORT = 16 * 1024 * 1024
 
 
+class UnsupportedVersion(ValueError):
+    pass
+
+
 def parse_report(data):
     if len(data) > MAX_REPORT or b'<!DOCTYPE' in data.upper() or b'<!ENTITY' in data.upper():
         raise ValueError('invalid validator report')
     root = ET.fromstring(data)
     versions = {node.get('id'): node.get('version') for node in root.findall('./buildInformation/releaseDetails')}
     if versions.get('core') != VERSION or versions.get('validation-model') != VERSION:
-        raise ValueError('unsupported validator version')
+        raise UnsupportedVersion('unsupported validator version')
     reports = root.findall('./jobs/job/validationReport')
     if len(reports) != 1:
         raise ValueError('missing validation report')
@@ -62,5 +66,9 @@ def validate(executable, pdf, timeout):
             return {'status': 'completed', 'profile': 'PDF/UA-1', 'version': VERSION}, findings
     except subprocess.TimeoutExpired:
         return {'status': 'failed', 'reason': 'validator_timeout'}, []
-    except (OSError, ValueError, ET.ParseError):
-        return {'status': 'failed', 'reason': 'validator_unavailable_or_invalid_report'}, []
+    except UnsupportedVersion:
+        return {'status': 'failed', 'reason': 'validator_wrong_version'}, []
+    except OSError:
+        return {'status': 'failed', 'reason': 'validator_unavailable'}, []
+    except (ValueError, ET.ParseError):
+        return {'status': 'failed', 'reason': 'validator_invalid_report'}, []
