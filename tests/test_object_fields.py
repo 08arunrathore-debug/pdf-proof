@@ -37,3 +37,16 @@ def test_rejects_utf16_encoded_dtd():
     with pytest.raises(ValueError, match='unsupported XML'):
         list(object_strings(pdf))
     pdf.close()
+
+
+def test_bookmark_cycle_is_rejected_without_exposing_values():
+    pdf = pikepdf.Pdf.new(); pdf.add_blank_page()
+    root = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Outlines))
+    node = pdf.make_indirect(pikepdf.Dictionary(Title=pikepdf.String('synthetic-secret'), Parent=root))
+    node.Next = node
+    root.First = node
+    pdf.Root.Outlines = root
+    with pytest.raises(ValueError, match='cyclic outline') as error:
+        list(object_strings(pdf))
+    assert 'synthetic-secret' not in str(error.value)
+    pdf.close()

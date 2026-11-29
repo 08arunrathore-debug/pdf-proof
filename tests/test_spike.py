@@ -120,3 +120,64 @@ def test_empty_marked_content_is_not_an_unresolved_block(tmp_path):
         pdf.save(path)
     blocks = tagged_sequence(path)
     assert [(block['page'], block['mcid']) for block in blocks] == [(1, 1)]
+
+
+def test_tagged_form_stream_explicit_mcr_resolves(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'tagged-form.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        form = pdf.make_stream(b'/P <</MCID 0>> BDC BT /F1 12 Tf 0 0 Td (Form paragraph) Tj ET EMC')
+        form.Type = pikepdf.Name.XObject
+        form.Subtype = pikepdf.Name.Form
+        form.BBox = pikepdf.Array([0, 0, 100, 100])
+        form.Resources = page.obj.Resources
+        page.obj.Resources.XObject = pikepdf.Dictionary(Fm=form)
+        page.obj.Contents = pdf.make_stream(b'/Fm Do')
+        root = pdf.Root.StructTreeRoot
+        element = root.K[0]
+        element.K = pikepdf.Dictionary(Type=pikepdf.Name.MCR, Pg=page.obj, Stm=form, MCID=0)
+        root.K = pikepdf.Array([element])
+        pdf.save(path)
+    blocks = tagged_sequence(path)
+    assert len(blocks) == 1 and blocks[0]['text'] == 'Form paragraph'
+    assert blocks[0]['page'] == 1 and blocks[0]['mcid'] == 0 and len(blocks[0]['stream']) == 2
+
+
+def test_reused_tagged_form_on_same_page_is_unresolved(tmp_path):
+    import pikepdf
+    import pytest
+    generate(tmp_path)
+    path = tmp_path / 'reused-tagged-form.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        form = pdf.make_stream(b'/P <</MCID 0>> BDC BT /F1 12 Tf 0 0 Td (Repeated) Tj ET EMC')
+        form.Type = pikepdf.Name.XObject
+        form.Subtype = pikepdf.Name.Form
+        form.BBox = pikepdf.Array([0, 0, 100, 100])
+        form.Resources = page.obj.Resources
+        page.obj.Resources.XObject = pikepdf.Dictionary(Fm=form)
+        page.obj.Contents = pdf.make_stream(b'/Fm Do /Fm Do')
+        pdf.save(path)
+    with pytest.raises(ValueError, match='repeated marked content'):
+        tagged_sequence(path)
+
+
+def test_cyclic_form_stream_reference_fails_closed(tmp_path):
+    import pikepdf
+    import pytest
+    generate(tmp_path)
+    path = tmp_path / 'cyclic-form.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        form = pdf.make_stream(b'/Self Do')
+        form.Type = pikepdf.Name.XObject
+        form.Subtype = pikepdf.Name.Form
+        form.BBox = pikepdf.Array([0, 0, 100, 100])
+        form.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Self=form))
+        page.obj.Resources.XObject = pikepdf.Dictionary(Fm=form)
+        page.obj.Contents = pdf.make_stream(b'/Fm Do')
+        pdf.save(path)
+    with pytest.raises(ValueError, match='cyclic or direct form content'):
+        tagged_sequence(path)

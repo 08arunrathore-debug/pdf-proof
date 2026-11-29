@@ -612,8 +612,10 @@ def test_duplicate_reading_order_anchors_are_explicitly_ambiguous(tmp_path):
     subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'accessibility',
                     '--baseline', str(path), '--out', str(report)], capture_output=True)
     doc = json.loads(report.read_text())['documents'][0]
-    assert doc['reading_order']['status'] == 'ambiguous_duplicate_blocks'
-    assert doc['coverage']['accessibility']['stages']['reading_order']['status'] == 'failed'
+    assert doc['reading_order']['status'] == 'compared'
+    assert doc['reading_order']['alignment'] == 'page_mcid_assisted'
+    assert doc['coverage']['accessibility']['status'] == 'partial'
+    assert any(f['rule_id'] == 'A11Y-ORDER-002' for f in doc['findings'])
 
 
 def test_normalized_match_location_on_large_page(tmp_path):
@@ -709,3 +711,74 @@ def test_old_baseline_resolver_version_requires_reapproval(tmp_path):
                              '--out', str(tmp_path / 'report.json')], capture_output=True)
     assert result.returncode == 2
     assert not (tmp_path / 'report.json').exists()
+
+
+def test_duplicate_blocks_swap_and_changed_refs_are_handled_conservatively(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    baseline = tmp_path / 'duplicate-baseline.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        page.obj.Contents = pdf.make_stream(page.obj.Contents.read_bytes().replace(b'Second paragraph', b'First paragraph'))
+        pdf.save(baseline)
+    swapped = tmp_path / 'duplicate-swapped.pdf'
+    with pikepdf.open(baseline) as pdf:
+        kids = pdf.Root.StructTreeRoot.K
+        pdf.Root.StructTreeRoot.K = pikepdf.Array([kids[1], kids[0]])
+        pdf.save(swapped)
+    output = tmp_path / 'out.json'
+    command = [sys.executable, '-m', 'pdfproof.cli', 'check', str(swapped), '--checks', 'accessibility',
+               '--baseline', str(baseline), '--out', str(output)]
+    subprocess.run(command, capture_output=True)
+    doc = json.loads(output.read_text())['documents'][0]
+    assert doc['reading_order']['alignment'] == 'page_mcid_assisted'
+    assert any(f['rule_id'] == 'A11Y-ORDER-001' and f['classification'] == 'order_changed' for f in doc['findings'])
+    assert any(f['rule_id'] == 'A11Y-ORDER-002' and f['result_type'] == 'review' for f in doc['findings'])
+    changed = tmp_path / 'renumbered.pdf'
+    with pikepdf.open(swapped) as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(pdf.pages[0].obj.Contents.read_bytes().replace(b'/MCID 1', b'/MCID 2'))
+        pdf.Root.StructTreeRoot.K[0].K = 2
+        pdf.save(changed)
+    command[4] = str(changed)
+    subprocess.run(command, capture_output=True)
+    doc = json.loads(output.read_text())['documents'][0]
+    assert doc['reading_order']['status'] == 'ambiguous_duplicate_blocks'
+
+
+def test_v2_approval_requires_reapproval_under_v3(tmp_path):
+    generate(tmp_path)
+    baseline = tmp_path / 'approved.pdf'
+    approval = tmp_path / 'approval.json'
+    approval.write_text(json.dumps({'schema_version': 1, 'resolver': 'tag-order-v2', 'sha256': '0' * 64}))
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(baseline), '--checks', 'accessibility',
+                             '--baseline', str(baseline), '--baseline-approval', str(approval),
+                             '--out', str(tmp_path / 'out.json')], capture_output=True)
+    assert result.returncode == 2 and not (tmp_path / 'out.json').exists()
+
+
+def test_link_and_bookmark_values_are_checked_without_exposing_terms(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'links.pdf'
+    values = ['link-secret-481', 'bookmark-secret-792', 'target-secret-527']
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        link = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Link,
+            Rect=pikepdf.Array([0, 0, 10, 10]), A=pikepdf.Dictionary(S=pikepdf.Name.URI, URI=pikepdf.String(values[0]))))
+        page.obj.Annots = pikepdf.Array([link])
+        root = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Outlines))
+        bookmark = pdf.make_indirect(pikepdf.Dictionary(Title=pikepdf.String(values[1]), Parent=root,
+            A=pikepdf.Dictionary(S=pikepdf.Name.URI, URI=pikepdf.String(values[2]))))
+        root.First = root.Last = bookmark
+        pdf.Root.Outlines = root
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'; terms.write_text('\n'.join(values), encoding='utf-8')
+    report = tmp_path / 'report.json'; html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    text, markup = report.read_text(), html.read_text()
+    assert all(value not in text and value not in markup and value.encode() not in result.stderr for value in values)
+    findings = json.loads(text)['documents'][0]['findings']
+    for source, index in [('link_uri', 1), ('bookmark_title', 2), ('bookmark_uri', 3)]:
+        assert any(f['source'] == source and f['term_index'] == index for f in findings)
