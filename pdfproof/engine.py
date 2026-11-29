@@ -29,6 +29,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             for chunk in iter(lambda: source.read(1024 * 1024), b''):
                 digest.update(chunk)
         findings = []
+        object_fields_error = None
         with pikepdf.open(file) as pdf:
             pages = len(pdf.pages)
             if pages > max_pages:
@@ -48,15 +49,20 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             inventory['attachments_present'] = (inventory['attachments_present'] or
                                                 any(inventory['embedded_references_by_source'].values()))
             if 'privacy' in checks and terms and scope != 'native-text':
-                for source, page_number, text in object_strings(pdf):
-                    for term_index, count in enumerate(counts(text, terms, match_mode), 1):
-                        if count:
-                            findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
-                                             'result_type': 'confirmed_match', 'severity': 'high',
-                                             'source': source, 'page': page_number,
-                                             'term_index': term_index, 'count': count, 'match_mode': match_mode,
-                                             'description': 'A supplied term was found in a PDF field.',
-                                             'action': 'Remove the sensitive content in the source document and export again.'})
+                try:
+                    for source, page_number, text in object_strings(pdf):
+                        for term_index, count in enumerate(counts(text, terms, match_mode), 1):
+                            if count:
+                                findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
+                                                 'result_type': 'confirmed_match', 'severity': 'high',
+                                                 'source': source, 'page': page_number,
+                                                 'term_index': term_index, 'count': count, 'match_mode': match_mode,
+                                                 'description': 'A supplied term was found in a PDF field.',
+                                                 'action': 'Remove the sensitive content in the source document and export again.'})
+                except Exception as exc:
+                    object_fields_error = ('object_traversal_limit' if isinstance(exc, ValueError) and
+                                           str(exc) in ('content traversal limit', 'object traversal limit', 'field traversal limit')
+                                           else 'object_fields_unresolved')
         if checks:
             discovery = ContactDiscovery() if 'privacy' in checks and scope != 'native-text' else None
             page_coverage = []
@@ -150,8 +156,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             except Exception:
                 order_status = 'unresolved_tag_mapping'
         output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings,
-                    'page_coverage': page_coverage, 'scope': scope, 'reading_order': {'status': order_status, 'sequence': order_sequence,
+                    'page_coverage': page_coverage, 'scope': scope, 'object_fields_error': object_fields_error, 'reading_order': {'status': order_status, 'sequence': order_sequence,
                                                                    'approval': 'not_verified' if baseline is not None else 'not_requested'}})
+    except pikepdf.PasswordError:
+        output.put({'error': 'encrypted_or_password_required'})
     except Exception:
         # Parser exceptions may include document-derived values; never serialize them.
         output.put({'error': 'unreadable_or_invalid_pdf'})
@@ -204,7 +212,8 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
     if 'privacy' in checks and 'error' not in result and scope != 'native-text':
         result['coverage']['privacy']['stages'] = {
             'native_text': {'status': 'completed', 'reason': 'native_text_extracted'},
-            'object_fields': {'status': 'partial', 'reason': 'unsupported_fields_remain'},
+            'object_fields': {'status': ('failed' if result.get('object_fields_error') else 'partial') if terms else 'skipped',
+                              'reason': result.get('object_fields_error') or ('unsupported_fields_remain' if terms else 'no_terms_supplied')},
             'overlay_assessment': {'status': 'partial', 'reason': 'limited_top_level_rectangles'},
             'ocr': {'status': 'skipped', 'reason': 'ocr_disabled'},
         }
