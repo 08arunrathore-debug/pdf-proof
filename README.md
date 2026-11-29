@@ -61,7 +61,7 @@ Optional machine validation: install veraPDF **1.30.4** separately, then supply 
 
 `--fail-on` sets the severity threshold for confirmed matches and veraPDF findings; review items remain for human decision. Results include per-stage coverage and a policy outcome. Incomplete required coverage takes precedence over blocking findings (exit 2); completed checks return 1 for blocking findings or 0 otherwise. Full-scope modules remain partial and return 2. The native-text-only workflow below can return 0 or 1 within its stated scope. Supplied terms in document paths are redacted; if a supplied term would still occur in either serialized report, both reports are withheld and the command returns 2.
 
-A limited overlay review detects opaque black rectangular path objects painted after text that overlaps a located exact match. It does not determine final visual coverage, account for clipping or blending, or inspect nested form graphics. A rectangle by itself is not a confirmed leak; the underlying term remains a separate confirmed finding.
+A limited overlay review detects opaque filled rectangular path objects of any color painted after text that overlaps a located exact match. It does not determine final visual coverage, account for clipping or blending, or inspect nested form graphics. A rectangle by itself is not a confirmed leak; the underlying term remains a separate confirmed finding.
 
 ## Scoped native-text release gate
 
