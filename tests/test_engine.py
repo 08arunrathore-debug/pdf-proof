@@ -133,7 +133,8 @@ def test_unresolved_marked_content_properties_fail_inspection(tmp_path):
                              '--terms', str(terms), '--out', str(report)], capture_output=True)
     assert result.returncode == 2
     document = json.loads(report.read_text())['documents'][0]
-    assert document['coverage']['privacy']['status'] == 'failed'
+    assert document['coverage']['privacy']['status'] == 'partial'
+    assert document['coverage']['privacy']['stages']['object_fields'] == {'status': 'failed', 'reason': 'object_fields_unresolved'}
 
 
 def test_normalized_matching_is_opt_in_and_masked(tmp_path):
@@ -454,7 +455,7 @@ def test_stage_coverage_is_visible_in_both_reports(tmp_path):
     doc = json.loads(report.read_text())['documents'][0]
     stages = doc['coverage']['privacy']['stages']
     assert stages['native_text']['status'] == 'completed'
-    assert stages['object_fields']['status'] == 'partial'
+    assert stages['object_fields'] == {'status': 'skipped', 'reason': 'no_terms_supplied'}
     assert doc['coverage']['privacy']['status'] == 'partial'
     for stage, record in stages.items():
         assert stage in html.read_text() and record['reason'] in html.read_text()
@@ -653,4 +654,46 @@ def test_rich_text_stream_finds_terms_split_across_elements(tmp_path):
     finding = next(f for f in json.loads(report.read_text())['documents'][0]['findings']
                    if f['source'] == 'annotation_rich_text')
     assert finding['page'] == 1 and finding['count'] == 1
+    assert all('SYNTHETIC-ID-4826' not in x for x in (report.read_text(), html.read_text(), result.stderr.decode()))
+
+
+def test_password_protected_pdf_has_distinct_failure_and_batch_continues(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    root = tmp_path / 'batch'; root.mkdir()
+    encrypted = root / 'encrypted.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.save(encrypted, encryption=pikepdf.Encryption(owner='synthetic-owner', user='synthetic-password'))
+    (root / 'valid.pdf').write_bytes((tmp_path / 'approved.pdf').read_bytes())
+    report = tmp_path / 'report.json'; html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(root), '--checks', 'privacy',
+                             '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    docs = json.loads(report.read_text())['documents']
+    failed = next(d for d in docs if d['file'].endswith('encrypted.pdf'))
+    assert failed['error'] == 'encrypted_or_password_required'
+    assert failed['coverage']['privacy']['reason'] == 'encrypted_or_password_required'
+    assert 'encrypted_or_password_required' in html.read_text()
+    assert any('inventory' in d for d in docs if d['file'].endswith('valid.pdf'))
+    assert b'synthetic-password' not in result.stderr + report.read_bytes() + html.read_bytes()
+
+
+def test_object_traversal_limit_preserves_native_findings(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'many-operators.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(
+            b'q Q\n' * 5001 + b'BT /F1 12 Tf 72 640 Td (SYNTHETIC-ID-4826) Tj ET')
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'; terms.write_text('SYNTHETIC-ID-4826', encoding='utf-8')
+    report = tmp_path / 'report.json'; html = tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path), '--checks', 'privacy',
+                             '--terms', str(terms), '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    doc = json.loads(report.read_text())['documents'][0]
+    assert 'error' not in doc
+    assert doc['coverage']['privacy']['stages']['object_fields'] == {'status': 'failed', 'reason': 'object_traversal_limit'}
+    assert any(f['source'] == 'page_text' and f['result_type'] == 'confirmed_match' for f in doc['findings'])
+    assert 'object_traversal_limit' in html.read_text()
     assert all('SYNTHETIC-ID-4826' not in x for x in (report.read_text(), html.read_text(), result.stderr.decode()))
