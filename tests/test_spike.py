@@ -73,3 +73,50 @@ def test_nested_structure_with_text_array_preserves_order(tmp_path):
             b'/P <</MCID 1>> BDC BT /F1 12 Tf 330 700 Td (Second paragraph) Tj ET EMC')
         pdf.save(path)
     assert [item['text'] for item in tagged_sequence(path)] == ['First paragraph', 'Second paragraph']
+
+
+def test_tagged_replacement_text_and_image_are_resolved(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'replacement-and-image.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        image = pdf.make_stream(bytes([0, 0, 0]))
+        image.Type = pikepdf.Name.XObject
+        image.Subtype = pikepdf.Name.Image
+        image.Width = image.Height = 1
+        image.ColorSpace = pikepdf.Name.DeviceRGB
+        image.BitsPerComponent = 8
+        page.obj.Resources.XObject = pikepdf.Dictionary(Im=image)
+        page.obj.Contents = pdf.make_stream(
+            b'/P <</MCID 0 /ActualText (Replacement)>> BDC BT /F1 12 Tf 72 700 Td (Original) Tj ET EMC\n'
+            b'/P <</MCID 1>> BDC /Im Do EMC')
+        pdf.save(path)
+    blocks = tagged_sequence(path)
+    assert [(x['mcid'], x['kind']) for x in blocks] == [(0, 'text'), (1, 'image')]
+    assert blocks[0]['text'] == 'Replacement'
+    assert len(blocks[1]['text']) == 64
+
+
+def test_structure_actualtext_replaces_child_content(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'structure-actual.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.Root.StructTreeRoot.K[0].ActualText = pikepdf.String('Accessible replacement')
+        pdf.save(path)
+    blocks = tagged_sequence(path)
+    assert blocks[0]['text'] == 'Accessible replacement'
+    assert blocks[1]['text'] == 'Second paragraph'
+
+
+def test_empty_marked_content_is_not_an_unresolved_block(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    path = tmp_path / 'empty-block.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(
+            b'/P <</MCID 0>> BDC EMC\n/P <</MCID 1>> BDC BT /F1 12 Tf 330 700 Td (Second paragraph) Tj ET EMC')
+        pdf.save(path)
+    blocks = tagged_sequence(path)
+    assert [(block['page'], block['mcid']) for block in blocks] == [(1, 1)]
