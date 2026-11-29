@@ -697,3 +697,15 @@ def test_object_traversal_limit_preserves_native_findings(tmp_path):
     assert any(f['source'] == 'page_text' and f['result_type'] == 'confirmed_match' for f in doc['findings'])
     assert 'object_traversal_limit' in html.read_text()
     assert all('SYNTHETIC-ID-4826' not in x for x in (report.read_text(), html.read_text(), result.stderr.decode()))
+
+
+def test_old_baseline_resolver_version_requires_reapproval(tmp_path):
+    generate(tmp_path)
+    baseline = tmp_path / 'approved.pdf'
+    approval = tmp_path / 'approval.json'
+    approval.write_text(json.dumps({'schema_version': 1, 'resolver': 'tag-order-v1', 'sha256': '0' * 64}))
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(baseline), '--checks', 'accessibility',
+                             '--baseline', str(baseline), '--baseline-approval', str(approval),
+                             '--out', str(tmp_path / 'report.json')], capture_output=True)
+    assert result.returncode == 2
+    assert not (tmp_path / 'report.json').exists()
