@@ -393,6 +393,40 @@ def test_embedded_file_inventory_in_reports_without_attachment_content(tmp_path)
     assert 'catalog_associated' in html.read_text()
 
 
+def test_attachment_metadata_terms_are_masked_and_payload_is_not_scanned(tmp_path):
+    import pikepdf
+
+    generate(tmp_path)
+    path = tmp_path / 'attachments.pdf'
+    values = ['tree-key-secret-872', 'file-name-secret-432',
+              'description-secret-564', 'payload-secret-981']
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        stream = pdf.make_stream(values[3].encode())
+        fs = pdf.make_indirect(pikepdf.Dictionary(
+            Type=pikepdf.Name.Filespec, F=pikepdf.String(values[1]),
+            Desc=pikepdf.String(values[2]), EF=pikepdf.Dictionary(F=stream)))
+        pdf.Root.Names = pikepdf.Dictionary(EmbeddedFiles=pikepdf.Dictionary(
+            Names=pikepdf.Array([pikepdf.String(values[0]), fs])))
+        pdf.pages[0].obj.AF = pikepdf.Array([fs])
+        pdf.save(path)
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('\n'.join(values), encoding='utf-8')
+    report, html = tmp_path / 'report.json', tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path),
+                             '--checks', 'privacy', '--terms', str(terms),
+                             '--out', str(report), '--html', str(html)], capture_output=True)
+    assert result.returncode == 2
+    doc = json.loads(report.read_text())['documents'][0]
+    findings = doc['findings']
+    assert any(f['source'] == 'attachment_name_tree_key' and f['term_index'] == 1 for f in findings)
+    assert any(f['source'] == 'attachment_filename' and f['term_index'] == 2 and f['page'] == 1 for f in findings)
+    assert any(f['source'] == 'attachment_description' and f['term_index'] == 3 for f in findings)
+    assert not any(f.get('term_index') == 4 for f in findings)
+    assert doc['inventory']['embedded_file_contents_inspected'] is False
+    assert all(v not in report.read_text() and v not in html.read_text() and
+               v.encode() not in result.stdout + result.stderr for v in values)
+
+
 def test_annotation_metadata_and_array_form_values_are_masked(tmp_path):
     import pikepdf
 

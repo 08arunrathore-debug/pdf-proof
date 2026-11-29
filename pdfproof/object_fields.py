@@ -1,6 +1,7 @@
 """Inspect selected reachable PDF string fields with traversal limits."""
 import pikepdf
 import xml.etree.ElementTree as ET
+from .inventory import attachment_references
 
 
 def safe_xml(data):
@@ -59,6 +60,18 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
     for _, value in pdf.docinfo.items():
         if isinstance(value, pikepdf.String):
             yield ('document_info', None, str(value))
+
+    for _, page_number, key, spec in attachment_references(pdf, max_nodes=max_nodes, max_depth=max_depth):
+        if key is not None:
+            yield from value_strings(key, 'attachment_name_tree_key', page_number)
+        for field in ('/F', '/UF', '/DOS', '/Mac', '/Unix'):
+            value = spec.get(field)
+            if value is not None:
+                yield from value_strings(value, 'attachment_filename', page_number)
+        description = spec.get('/Desc')
+        if description is not None:
+            yield from value_strings(description, 'attachment_description', page_number)
+
     def rich_text(value, page_number):
         nonlocal nodes
         if isinstance(value, pikepdf.Stream):

@@ -2,8 +2,11 @@
 import pikepdf
 
 
-def attachments(pdf, *, max_nodes=10000, max_depth=64):
-    counts = {'name_tree': 0, 'catalog_associated': 0, 'page_associated': 0, 'file_annotations': 0}
+def attachment_references(pdf, *, max_nodes=10000, max_depth=64):
+    """Yield reference source, page, name-tree key and file specification.
+
+    File specification dictionaries are inspected without opening /EF streams.
+    """
     nodes = 0
     visited = set()
 
@@ -17,8 +20,7 @@ def attachments(pdf, *, max_nodes=10000, max_depth=64):
         tick(0)
         if not isinstance(obj, pikepdf.Dictionary):
             raise ValueError('unsupported file specification')
-        ef = obj.get('/EF')
-        return isinstance(ef, pikepdf.Dictionary) and bool(ef)
+        return obj
 
     def tree(node, depth=0):
         tick(depth)
@@ -33,26 +35,31 @@ def attachments(pdf, *, max_nodes=10000, max_depth=64):
         if len(names) % 2:
             raise ValueError('invalid embedded files name tree')
         for i in range(1, len(names), 2):
-            if filespec(names[i]):
-                counts['name_tree'] += 1
+            yield ('name_tree', None, names[i - 1], filespec(names[i]))
         for child in node.get('/Kids', []):
-            tree(child, depth + 1)
+            yield from tree(child, depth + 1)
 
     names = pdf.Root.get('/Names')
     if names is not None and names.get('/EmbeddedFiles') is not None:
-        tree(names['/EmbeddedFiles'])
+        yield from tree(names['/EmbeddedFiles'])
     for spec in pdf.Root.get('/AF', []):
-        if filespec(spec):
-            counts['catalog_associated'] += 1
-    for page in pdf.pages:
+        yield ('catalog_associated', None, None, filespec(spec))
+    for page_number, page in enumerate(pdf.pages, 1):
         for spec in page.obj.get('/AF', []):
-            if filespec(spec):
-                counts['page_associated'] += 1
+            yield ('page_associated', page_number, None, filespec(spec))
         for annotation in page.obj.get('/Annots', []):
             if annotation.get('/Subtype') == pikepdf.Name.FileAttachment:
                 spec = annotation.get('/FS')
-                if spec is not None and filespec(spec):
-                    counts['file_annotations'] += 1
+                if spec is not None:
+                    yield ('file_annotations', page_number, None, filespec(spec))
+
+
+def attachments(pdf, *, max_nodes=10000, max_depth=64):
+    counts = {'name_tree': 0, 'catalog_associated': 0, 'page_associated': 0, 'file_annotations': 0}
+    for source, _, _, spec in attachment_references(pdf, max_nodes=max_nodes, max_depth=max_depth):
+        ef = spec.get('/EF')
+        if isinstance(ef, pikepdf.Dictionary) and bool(ef):
+            counts[source] += 1
     return {'embedded_references_by_source': counts,
             'embedded_file_contents_inspected': False,
             'attachment_inventory_scope': 'name_tree_catalog_page_and_file_annotations'}
