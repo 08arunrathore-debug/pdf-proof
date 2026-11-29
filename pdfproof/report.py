@@ -20,6 +20,8 @@ def render_html(report):
             parts.append(f'<p>veraPDF: {e(doc["verapdf"]["status"])} ({e(doc["verapdf"].get("reason", doc["verapdf"].get("profile", "")))})</p>')
         if doc.get('reading_order') and doc['reading_order']['status'] != 'not_requested':
             parts.append(f'<p>Reading-order comparison: {e(doc["reading_order"]["status"])}; approval: {e(doc["reading_order"].get("approval", "not_verified"))}</p>')
+            if doc['reading_order'].get('alignment'):
+                parts.append(f'<p>Reading-order alignment: {e(doc["reading_order"]["alignment"])}</p>')
             if doc['reading_order'].get('sequence'):
                 parts.append(f'<p>Tagged sequence (page / MCID): {e(doc["reading_order"]["sequence"])}</p>')
         if 'inventory' in doc:

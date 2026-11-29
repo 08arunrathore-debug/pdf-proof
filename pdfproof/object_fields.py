@@ -90,6 +90,48 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
                         yield from rich_text(value, page_number)
                     else:
                         yield from value_strings(value, source, page_number)
+    # URI strings can carry identifiers even when the visible link text does not.
+    for page_number, page in enumerate(pdf.pages, 1):
+        for annotation in page.obj.get('/Annots', []):
+            action = annotation.get('/A')
+            if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.URI:
+                uri = action.get('/URI')
+                if isinstance(uri, pikepdf.String):
+                    yield ('link_uri', page_number, str(uri))
+
+    def outline(node, depth=0):
+        nonlocal nodes
+        if depth > max_depth:
+            raise ValueError('outline traversal limit')
+        while node is not None:
+            if not isinstance(node, pikepdf.Dictionary):
+                raise ValueError('unsupported outline')
+            nodes += 1
+            if nodes > max_nodes:
+                raise ValueError('outline traversal limit')
+            identity = node.objgen
+            if identity != (0, 0):
+                if identity in visited:
+                    raise ValueError('cyclic outline')
+                visited.add(identity)
+            title = node.get('/Title')
+            if isinstance(title, pikepdf.String):
+                yield ('bookmark_title', None, str(title))
+            action = node.get('/A')
+            if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.URI:
+                uri = action.get('/URI')
+                if isinstance(uri, pikepdf.String):
+                    yield ('bookmark_uri', None, str(uri))
+            child = node.get('/First')
+            if child is not None:
+                yield from outline(child, depth + 1)
+            node = node.get('/Next')
+
+    outlines = pdf.Root.get('/Outlines')
+    if outlines is not None and outlines.get('/First') is not None:
+        visited.clear()
+        yield from outline(outlines['/First'])
+    visited.clear()
     metadata = pdf.Root.get('/Metadata')
     if metadata is not None:
         data = metadata.read_bytes()

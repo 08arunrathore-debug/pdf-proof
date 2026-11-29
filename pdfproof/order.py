@@ -7,6 +7,13 @@ import pikepdf
 from spike.inspect import tagged_sequence
 
 
+def block_reference(block):
+    reference = {'page': block['page'], 'mcid': block['mcid']}
+    if block.get('stream') is not None:
+        reference['stream'] = block['stream']
+    return reference
+
+
 def compare_order(candidate, baseline, *, max_bytes, max_pages):
     baseline = Path(baseline)
     if baseline.stat().st_size > max_bytes:
@@ -18,19 +25,29 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
     after = tagged_sequence(Path(candidate))
     if not before or not after or len(before) > 10000 or len(after) > 10000:
         raise ValueError('empty or oversized reading order')
-    # Duplicate anchors make text-only alignment ambiguous, even when sequences match.
-    if len({(x['kind'], x['text']) for x in before}) != len(before) or len({(x['kind'], x['text']) for x in after}) != len(after):
-        raise ValueError('ambiguous duplicate blocks')
-    # Text is used only in memory to align blocks; never include it in output.
-    matcher = SequenceMatcher(a=[(x['kind'], x['text']) for x in before], b=[(x['kind'], x['text']) for x in after], autojunk=False)
+    # Repeated text can be aligned only when page/MCID references remain
+    # unique and identical across the two exports. Such references may be
+    # reassigned by an exporter, so the result always requires human review.
+    before_keys = [(x['kind'], x['text']) for x in before]
+    after_keys = [(x['kind'], x['text']) for x in after]
+    duplicates = len(set(before_keys)) != len(before_keys) or len(set(after_keys)) != len(after_keys)
+    if duplicates:
+        before_refs = [(x['kind'], x['text'], x['page'], x['mcid'], tuple(x['stream']) if x.get('stream') else None) for x in before]
+        after_refs = [(x['kind'], x['text'], x['page'], x['mcid'], tuple(x['stream']) if x.get('stream') else None) for x in after]
+        if (len(set(before_refs)) != len(before_refs) or len(set(after_refs)) != len(after_refs)
+                or Counter(before_refs) != Counter(after_refs)):
+            raise ValueError('ambiguous duplicate blocks')
+        before_keys, after_keys = before_refs, after_refs
+    matcher = SequenceMatcher(a=before_keys, b=after_keys, autojunk=False)
     changes = []
     for tag, a0, a1, b0, b1 in matcher.get_opcodes():
         if tag == 'equal':
             continue
         changes.append({'change': tag,
-                        'before': [{'page': x['page'], 'mcid': x['mcid']} for x in before[a0:a1]],
-                        'after': [{'page': x['page'], 'mcid': x['mcid']} for x in after[b0:b1]]})
+                        'before': [block_reference(x) for x in before[a0:a1]],
+                        'after': [block_reference(x) for x in after[b0:b1]]})
     classification = ('unchanged' if not changes else
                       'order_changed' if Counter((x['kind'], x['text']) for x in before) == Counter((x['kind'], x['text']) for x in after)
                       else 'content_or_order_changed')
-    return changes, [{'page': item['page'], 'mcid': item['mcid']} for item in after], classification
+    return (changes, [block_reference(item) for item in after], classification,
+            'page_mcid_assisted' if duplicates else 'unique_content')

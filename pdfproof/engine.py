@@ -133,10 +133,16 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 document.close()
         order_status = 'not_requested'
         order_sequence = None
+        order_alignment = None
         if baseline is not None and 'accessibility' in checks:
             try:
-                changes, order_sequence, classification = compare_order(file, baseline, max_bytes=max_bytes, max_pages=max_pages)
+                changes, order_sequence, classification, order_alignment = compare_order(file, baseline, max_bytes=max_bytes, max_pages=max_pages)
                 order_status = 'compared'
+                if order_alignment == 'page_mcid_assisted':
+                    findings.append({'module': 'accessibility', 'rule_id': 'A11Y-ORDER-002',
+                                     'result_type': 'review', 'severity': 'medium', 'source': 'tag_structure',
+                                     'page': None, 'description': 'Repeated blocks were aligned using page and MCID references.',
+                                     'action': 'Review the tagged sequence; exporters may reassign those references.'})
                 if changes:
                     findings.append({'module': 'accessibility', 'rule_id': 'A11Y-ORDER-001',
                                      'result_type': 'review', 'severity': 'high', 'source': 'tag_structure',
@@ -156,7 +162,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             except Exception:
                 order_status = 'unresolved_tag_mapping'
         output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings,
-                    'page_coverage': page_coverage, 'scope': scope, 'object_fields_error': object_fields_error, 'reading_order': {'status': order_status, 'sequence': order_sequence,
+                    'page_coverage': page_coverage, 'scope': scope, 'object_fields_error': object_fields_error, 'reading_order': {'status': order_status, 'sequence': order_sequence, 'alignment': order_alignment,
                                                                    'approval': 'not_verified' if baseline is not None else 'not_requested'}})
     except pikepdf.PasswordError:
         output.put({'error': 'encrypted_or_password_required'})

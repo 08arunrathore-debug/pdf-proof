@@ -25,3 +25,6 @@ The `real-verapdf` CI matrix installs the pinned 1.30.4 distribution and downloa
 
 
 With `tag-order-v2`, the local math reference maps 595 blocks across 15 pages, including two tagged images, but comparing it to itself remains unresolved because 200 repeated anchors make text-only alignment ambiguous. The file is still not redistributed and no human or screen-reader review is implied. Since resolver semantics changed, `tag-order-v1` approval manifests must be replaced after human re-review using `pdfproof approve-baseline approved.pdf --out approved-v2.json --confirm-approved`.
+
+
+With `tag-order-v3`, the local math reference compares to itself with 595 block references using page/MCID-assisted matching, and emits a review finding because repeated references may be reassigned by an exporter. Full accessibility coverage remains partial. Explicit form-stream references are supported only for uniquely invoked tagged forms; reused forms or mismatched/ambiguous references fail closed. Reapprove earlier baseline manifests only after human review using `pdfproof approve-baseline approved.pdf --out approved-v3.json --confirm-approved`.

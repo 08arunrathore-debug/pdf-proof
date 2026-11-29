@@ -47,9 +47,12 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
         marked_activity = set()
         nodes = 0
         operators = 0
-        for page in pdf.pages:
+        def parse_stream(stream, resources, page_id, stream_id, ancestors, depth=0):
+            nonlocal operators
+            if depth > max_depth:
+                raise ValueError('form nesting limit')
             stack = []
-            for operands, operator in pikepdf.parse_content_stream(page):
+            for operands, operator in pikepdf.parse_content_stream(stream):
                 operators += 1
                 if operators > max_operators:
                     raise ValueError('content limit')
@@ -61,7 +64,6 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                             raise ValueError('invalid marked content')
                         properties = operands[1]
                         if isinstance(properties, pikepdf.Name):
-                            resources = page.obj.get('/Resources', {})
                             properties = resources.get('/Properties', {}).get(str(properties))
                         if not isinstance(properties, pikepdf.Dictionary):
                             raise ValueError('unresolved marked-content properties')
@@ -72,11 +74,12 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                             if current is not None:
                                 raise ValueError('nested MCIDs are unsupported')
                             current = int(properties.MCID)
-                            marked_keys.add((page.obj.objgen, current))
+                            key = (page_id, stream_id, current)
+                            if key in marked_keys:
+                                raise ValueError('repeated marked content')
+                            marked_keys.add(key)
                         if replacement is not None:
-                            key = (page.obj.objgen, current)
-                            if key in blocks or key in images:
-                                raise ValueError('ambiguous replacement text')
+                            key = (page_id, stream_id, current)
                             blocks[key] = str(replacement)
                             suppressed = True
                     stack.append((current, suppressed))
@@ -86,8 +89,36 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                     if not stack:
                         raise ValueError('unbalanced marked content')
                     stack.pop()
+                elif op == 'Do' and not (stack and stack[-1][1]):
+                    xobject = resources.get('/XObject', {}).get(str(operands[0])) if operands else None
+                    if xobject is None:
+                        raise ValueError('unresolved nested content')
+                    subtype = xobject.get('/Subtype')
+                    current = stack[-1][0] if stack else None
+                    if subtype == pikepdf.Name.Form:
+                        if current is not None:
+                            raise ValueError('unsupported nested content')
+                        identity = xobject.objgen
+                        if identity == (0, 0) or identity in ancestors:
+                            raise ValueError('cyclic or direct form content')
+                        parse_stream(xobject, xobject.get('/Resources', resources), page_id,
+                                     identity, ancestors | {identity}, depth + 1)
+                    elif current is not None and subtype == pikepdf.Name.Image:
+                        key = (page_id, stream_id, current)
+                        marked_activity.add(key)
+                        if key in images or key in blocks:
+                            raise ValueError('ambiguous image content')
+                        length = xobject.get('/Length')
+                        if not isinstance(length, int) or length < 0 or length > max_image_bytes:
+                            raise ValueError('image anchor size limit')
+                        image_bytes = xobject.read_raw_bytes()
+                        if len(image_bytes) > max_image_bytes:
+                            raise ValueError('image anchor size limit')
+                        images[key] = hashlib.sha256(image_bytes).hexdigest()
+                    elif current is not None:
+                        raise ValueError('unsupported nested content')
                 elif stack and stack[-1][0] is not None and not stack[-1][1]:
-                    key = (page.obj.objgen, stack[-1][0])
+                    key = (page_id, stream_id, stack[-1][0])
                     marked_activity.add(key)
                     if op in ('Tj', "'", '"'):
                         if key in images:
@@ -97,23 +128,11 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                         if key in images:
                             raise ValueError('mixed image and text content')
                         blocks[key] = blocks.get(key, '') + ''.join(str(x) for x in operands[0] if isinstance(x, pikepdf.String))
-                    elif op == 'Do':
-                        resources = page.obj.get('/Resources', {})
-                        xobject = resources.get('/XObject', {}).get(str(operands[0])) if operands else None
-                        if xobject is None or xobject.get('/Subtype') != pikepdf.Name.Image:
-                            raise ValueError('unsupported nested content')
-                        if key in images or key in blocks:
-                            raise ValueError('ambiguous image content')
-                        # Hash raw image bytes only in memory; do not emit this anchor.
-                        length = xobject.get('/Length')
-                        if not isinstance(length, int) or length < 0 or length > max_image_bytes:
-                            raise ValueError('image anchor size limit')
-                        image_bytes = xobject.read_raw_bytes()
-                        if len(image_bytes) > max_image_bytes:
-                            raise ValueError('image anchor size limit')
-                        images[key] = hashlib.sha256(image_bytes).hexdigest()
             if stack:
                 raise ValueError('unbalanced marked content')
+
+        for page in pdf.pages:
+            parse_stream(page, page.obj.get('/Resources', {}), page.obj.objgen, None, set())
         root = pdf.Root.get('/StructTreeRoot')
         if root is None:
             raise ValueError('missing structure tree')
@@ -121,18 +140,18 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
         visited = set()
         used = set()
 
-        def visit(node, inherited_page=None, depth=0):
+        def visit(node, inherited_page=None, depth=0, stream_id=None):
             nonlocal nodes
             nodes += 1
             if nodes > max_nodes or depth > max_depth:
                 raise ValueError('structure traversal limit')
             if isinstance(node, pikepdf.Array):
                 for child in node:
-                    visit(child, inherited_page, depth + 1)
+                    visit(child, inherited_page, depth + 1, stream_id)
             elif isinstance(node, int):
                 if inherited_page is None:
                     raise ValueError('missing page for MCID')
-                key = (inherited_page.objgen, node)
+                key = (inherited_page.objgen, stream_id, node)
                 if key[0] not in pages:
                     raise ValueError('unresolved page mapping')
                 if key in used:
@@ -145,15 +164,17 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                 used.add(key)
                 result.append({'page': pages[key[0]], 'mcid': node,
                                'kind': 'image' if key in images else 'text',
-                               'text': images[key] if key in images else blocks[key]})
+                               'text': images[key] if key in images else blocks[key],
+                               'stream': list(stream_id) if stream_id is not None else None})
             elif isinstance(node, pikepdf.Dictionary):
                 identity = node.objgen
                 if identity != (0, 0):
                     if identity in visited:
                         raise ValueError('cyclic or repeated structure element')
                     visited.add(identity)
-                if node.get('/Stm') is not None:
-                    raise ValueError('unsupported replacement text or content stream')
+                stream = node.get('/Stm')
+                if stream is not None and (node.get('/Type') != pikepdf.Name.MCR or not isinstance(stream, pikepdf.Stream) or stream.objgen == (0, 0)):
+                    raise ValueError('unsupported content stream reference')
                 replacement = node.get('/ActualText')
                 if replacement is not None and not isinstance(replacement, pikepdf.String):
                     raise ValueError('unsupported replacement text')
@@ -164,7 +185,7 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                     mcid = node.get('/MCID')
                     if not isinstance(mcid, int):
                         raise ValueError('invalid marked content reference')
-                    visit(mcid, page, depth + 1)
+                    visit(mcid, page, depth + 1, stream.objgen if stream is not None else None)
                 else:
                     child = node.get('/K')
                     start = len(result)
@@ -175,7 +196,7 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                         if not mapped or len({item['page'] for item in mapped}) != 1:
                             raise ValueError('unresolved replacement text mapping')
                         result[start:] = [{'page': mapped[0]['page'], 'mcid': mapped[0]['mcid'],
-                                           'kind': 'text', 'text': str(replacement)}]
+                                           'kind': 'text', 'text': str(replacement), 'stream': mapped[0]['stream']}]
             else:
                 raise ValueError('unsupported structure element')
 
