@@ -1,4 +1,4 @@
-"""Conservative top-level painted-rectangle observations for human review."""
+"""Top-level painted-path observations for human review."""
 import ctypes
 import pypdfium2.raw as raw
 
@@ -9,14 +9,18 @@ def overlap(a, b):
     return max(a[0], b[0]) < min(a[2], b[2]) and max(a[1], b[1]) < min(a[3], b[3])
 
 
-def rectangle(obj):
+def opaque_filled(obj):
     fill, stroke = ctypes.c_int(), ctypes.c_int()
     rgba = [ctypes.c_uint() for _ in range(4)]
     if not raw.FPDFPath_GetDrawMode(obj.raw, ctypes.byref(fill), ctypes.byref(stroke)) or fill.value == raw.FPDF_FILLMODE_NONE:
         return False
     if not raw.FPDFPageObj_GetFillColor(obj.raw, *(ctypes.byref(v) for v in rgba)):
         return False
-    if rgba[3].value != 255:
+    return rgba[3].value == 255
+
+
+def rectangle(obj):
+    if not opaque_filled(obj):
         return False
     if raw.FPDFPath_CountSegments(obj.raw) != 5:
         return False
@@ -49,14 +53,16 @@ def observe(page, page_findings, page_number):
         try:
             if obj.type == raw.FPDF_PAGEOBJ_TEXT:
                 prior_text.append(normalized_bbox(obj.get_bounds(), page.get_bbox(), page.get_rotation()))
-            elif obj.type == raw.FPDF_PAGEOBJ_PATH and rectangle(obj):
+            elif obj.type == raw.FPDF_PAGEOBJ_PATH and opaque_filled(obj):
                 box = normalized_bbox(obj.get_bounds(), page.get_bbox(), page.get_rotation())
+                rectangular = rectangle(obj)
                 for term_index, target in matches:
                     if overlap(box, target) and any(overlap(text, target) for text in prior_text):
-                        output.append({'module': 'privacy', 'rule_id': 'PRIV-OVERLAY-001',
+                        output.append({'module': 'privacy', 'rule_id': 'PRIV-OVERLAY-001' if rectangular else 'PRIV-OVERLAY-002',
                                        'result_type': 'review', 'severity': 'high', 'source': 'page_graphics',
                                        'page': page_number, 'term_index': term_index, 'bounds': [box],
-                                       'description': 'A later opaque filled rectangle overlaps text containing a supplied term.',
+                                       'description': ('A later opaque filled rectangle overlaps text containing a supplied term.' if rectangular else
+                                                       'The bounding box of a later opaque filled path overlaps text containing a supplied term; the painted shape may not overlap it.'),
                                        'action': 'Review whether text remains recoverable and whether the rectangle obscures it.'})
         except ValueError:
             # Off-page or degenerate objects do not establish an overlap.
