@@ -58,3 +58,31 @@ def test_filled_rectangle_colors_and_opacity(tmp_path, color, alpha, expected):
         assert findings[0]['result_type'] == 'review'
         assert SECRET not in str(findings)
     text.close(); page.close(); pdf.close()
+
+
+@pytest.mark.parametrize(('path_command', 'expected'), [
+    # Curves deliberately make this a non-rectangular path.
+    ('70 635 m 70 653 220 653 220 635 c 70 635 l h f', True),
+    ('300 635 m 300 653 450 653 450 635 c 300 635 l h f', False),
+])
+def test_curved_path_reports_bounding_box_only(tmp_path, path_command, expected):
+    generate(tmp_path)
+    path = tmp_path / 'curved.pdf'
+    with pikepdf.open(tmp_path / 'defective.pdf') as pdf:
+        page = pdf.pages[0]
+        page.obj.Contents = pdf.make_stream(
+            (f'BT /F1 12 Tf 72 640 Td ({SECRET}) Tj ET\n'
+             f'0 0 0 rg {path_command}').encode())
+        pdf.save(path)
+    pdf = pdfium.PdfDocument(path)
+    page = pdf[0]; text = page.get_textpage()
+    bounds = exact_locations(page, text, SECRET, 1)
+    findings = observe(page, [{'source': 'page_text', 'match_mode': 'exact',
+                               'term_index': 1, 'bounds': bounds}], 1)
+    assert bool(findings) is expected
+    if findings:
+        assert findings[0]['rule_id'] == 'PRIV-OVERLAY-002'
+        assert findings[0]['result_type'] == 'review'
+        assert 'may not overlap' in findings[0]['description']
+        assert SECRET not in str(findings)
+    text.close(); page.close(); pdf.close()
