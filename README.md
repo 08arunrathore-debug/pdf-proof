@@ -71,7 +71,7 @@ For a narrow check of supplied terms in native page text, run:
 pdfproof check release.pdf --checks privacy --scope native-text --terms private-terms.txt --out report.json --html report.html
 ```
 
-Exit 0 means no blocking match and completed coverage **only for native page text**; exit 1 means a blocking match with completed scoped coverage; exit 2 means a required stage failed or was incomplete, even if a blocking match was also found. This scope does not inspect metadata, form fields, annotations, ActualText, OCR, or accessibility. Image-bearing pages, nested forms and pages with no extracted native text are incomplete. It must not be treated as proof that all sensitive content is gone. The default `full` scope remains incomplete. A CI step may run the command above and use its exit status, provided the team has accepted this restricted scope.
+Exit 0 means no blocking match and completed coverage **only for native page text**; exit 1 means a blocking match with completed scoped coverage; exit 2 means a required stage failed or was incomplete, even if a blocking match was also found. This scope does not inspect metadata, form fields, annotations, ActualText, OCR, or accessibility. Image-bearing pages, nested forms, pages with unresolved native-text object mappings, and pages with no extracted native text are incomplete. It must not be treated as proof that all sensitive content is gone. The default `full` scope remains incomplete. A CI step may run the command above and use its exit status, provided the team has accepted this restricted scope.
 
 | Coverage | Native-text scope | Default full scope |
 |---|---|---|

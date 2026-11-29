@@ -70,17 +70,27 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                         if not text.strip() or scope == 'native-text':
                             image_detected = False
                             form_detected = False
-                            for obj_index, obj in enumerate(page.get_objects(max_depth=15)):
+                            text_mapping_unresolved = False
+                            for obj_index, obj in enumerate(page.get_objects(max_depth=15, textpage=text_page)):
                                 if obj_index >= 10000:
                                     raise ValueError('page object limit')
                                 if obj.type == pdfium_raw.FPDF_PAGEOBJ_IMAGE:
                                     image_detected = True
                                 if obj.type == pdfium_raw.FPDF_PAGEOBJ_FORM:
                                     form_detected = True
+                                if scope == 'native-text' and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
+                                    try:
+                                        obj_text = obj.extract()
+                                        if not obj_text or '\ufffd' in obj_text or obj_text not in text:
+                                            text_mapping_unresolved = True
+                                    except Exception:
+                                        text_mapping_unresolved = True
                             if scope == 'native-text' and image_detected:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'image_content_not_inspected'})
                             elif scope == 'native-text' and form_detected:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'nested_form_outside_scope'})
+                            elif scope == 'native-text' and text_mapping_unresolved:
+                                page_coverage.append({'page': page_index + 1, 'reason': 'text_mapping_unresolved'})
                             elif not text.strip():
                                 reason = ('no_native_text_image_detected_ocr_disabled' if image_detected
                                           else 'no_native_text_ocr_disabled')

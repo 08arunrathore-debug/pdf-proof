@@ -71,7 +71,7 @@ Pilot completion, repeat use, purchase interest, reviewer-confirmed precision, a
 
 ## Native-text-only CI exercise
 
-After approving the narrow scope for the pilot, the following command checks only supplied terms in PDFium-extracted native page text. It does not inspect metadata, comments, form fields, replacement text, images, OCR, or accessibility. Image-bearing pages, nested forms, and pages without native text cause incomplete coverage. A `0` is clear only within this scope, `1` means a blocking term match with completed scoped coverage, and `2` means required coverage was incomplete or failed.
+After approving the narrow scope for the pilot, the following command checks only supplied terms in PDFium-extracted native page text. It does not inspect metadata, comments, form fields, replacement text, images, OCR, or accessibility. Image-bearing pages, nested forms, unresolved native-text object mappings, and pages without native text cause incomplete coverage. A `0` is clear only within this scope, `1` means a blocking term match with completed scoped coverage, and `2` means required coverage was incomplete or failed.
 
 ```sh
 pdfproof check fixtures/defective.pdf --checks privacy --scope native-text --terms synthetic-terms.txt --out native.json --html native.html
