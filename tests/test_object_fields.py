@@ -50,3 +50,25 @@ def test_bookmark_cycle_is_rejected_without_exposing_values():
         list(object_strings(pdf))
     assert 'synthetic-secret' not in str(error.value)
     pdf.close()
+
+
+@pytest.mark.parametrize(('reference', 'expected_page'), [
+    ('catalog', None), ('page', 1), ('annotation', 1),
+])
+def test_attachment_specification_metadata_sources(reference, expected_page):
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page()
+    spec = pdf.make_indirect(pikepdf.Dictionary(
+        Type=pikepdf.Name.Filespec, UF=pikepdf.String('filename-token'),
+        Desc=pikepdf.String('description-token')))
+    if reference == 'catalog':
+        pdf.Root.AF = pikepdf.Array([spec])
+    elif reference == 'page':
+        page.obj.AF = pikepdf.Array([spec])
+    else:
+        page.obj.Annots = pikepdf.Array([pikepdf.Dictionary(
+            Subtype=pikepdf.Name.FileAttachment, FS=spec)])
+    fields = list(object_strings(pdf))
+    assert ('attachment_filename', expected_page, 'filename-token') in fields
+    assert ('attachment_description', expected_page, 'description-token') in fields
+    pdf.close()
