@@ -779,6 +779,49 @@ def test_duplicate_blocks_swap_and_changed_refs_are_handled_conservatively(tmp_p
     assert doc['reading_order']['status'] == 'ambiguous_duplicate_blocks'
 
 
+def test_duplicate_anchors_with_unrelated_content_edit(tmp_path):
+    import pikepdf
+    generate(tmp_path)
+    baseline = tmp_path / 'repeated-with-edit-baseline.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        data = page.obj.Contents.read_bytes().replace(b'Second paragraph', b'First paragraph')
+        data += b'\n/P <</MCID 2>> BDC BT /F1 12 Tf 72 600 Td (Unique paragraph) Tj ET EMC'
+        page.obj.Contents = pdf.make_stream(data)
+        root = pdf.Root.StructTreeRoot
+        third = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.StructElem,
+            S=pikepdf.Name.P, P=root, Pg=page.obj, K=2))
+        root.K.append(third)
+        pdf.save(baseline)
+    candidate = tmp_path / 'repeated-with-edit-candidate.pdf'
+    with pikepdf.open(baseline) as pdf:
+        page = pdf.pages[0]
+        page.obj.Contents = pdf.make_stream(page.obj.Contents.read_bytes().replace(
+            b'Unique paragraph', b'Updated paragraph'))
+        pdf.save(candidate)
+    output = tmp_path / 'report.json'
+    subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(candidate),
+                    '--checks', 'accessibility', '--baseline', str(baseline),
+                    '--out', str(output)], capture_output=True)
+    doc = json.loads(output.read_text())['documents'][0]
+    assert doc['reading_order']['alignment'] == 'page_mcid_assisted'
+    assert any(f['rule_id'] == 'A11Y-ORDER-001' and
+               f['classification'] == 'content_or_order_changed' for f in doc['findings'])
+    assert any(f['rule_id'] == 'A11Y-ORDER-002' and f['result_type'] == 'review' for f in doc['findings'])
+
+
+def test_v3_approval_requires_reapproval_under_v4(tmp_path):
+    generate(tmp_path)
+    approval = tmp_path / 'approval.json'
+    approval.write_text(json.dumps({'schema_version': 1, 'resolver': 'tag-order-v3', 'sha256': '0' * 64}))
+    output = tmp_path / 'report.json'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path / 'approved.pdf'),
+                             '--checks', 'accessibility', '--baseline', str(tmp_path / 'approved.pdf'),
+                             '--baseline-approval', str(approval), '--out', str(output)], capture_output=True)
+    assert result.returncode == 2
+    assert not output.exists()
+
+
 def test_v2_approval_requires_reapproval_under_v3(tmp_path):
     generate(tmp_path)
     baseline = tmp_path / 'approved.pdf'

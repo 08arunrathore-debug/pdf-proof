@@ -25,19 +25,28 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
     after = tagged_sequence(Path(candidate))
     if not before or not after or len(before) > 10000 or len(after) > 10000:
         raise ValueError('empty or oversized reading order')
-    # Repeated text can be aligned only when page/MCID references remain
-    # unique and identical across the two exports. Such references may be
-    # reassigned by an exporter, so the result always requires human review.
+    # Only repeated content needs reference-assisted alignment. Unrelated
+    # unique blocks may still be edited, added, removed, or renumbered.
     before_keys = [(x['kind'], x['text']) for x in before]
     after_keys = [(x['kind'], x['text']) for x in after]
     duplicates = len(set(before_keys)) != len(before_keys) or len(set(after_keys)) != len(after_keys)
     if duplicates:
-        before_refs = [(x['kind'], x['text'], x['page'], x['mcid'], tuple(x['stream']) if x.get('stream') else None) for x in before]
-        after_refs = [(x['kind'], x['text'], x['page'], x['mcid'], tuple(x['stream']) if x.get('stream') else None) for x in after]
+        before_counts, after_counts = Counter(before_keys), Counter(after_keys)
+        repeated = {key for key in before_counts.keys() | after_counts.keys()
+                    if before_counts[key] > 1 or after_counts[key] > 1}
+
+        def align(blocks):
+            return [(block['kind'], block['text'], block['page'], block['mcid'],
+                     tuple(block['stream']) if block.get('stream') else None)
+                    if (block['kind'], block['text']) in repeated
+                    else (block['kind'], block['text']) for block in blocks]
+
+        before_keys, after_keys = align(before), align(after)
+        before_refs = [key for key in before_keys if len(key) == 5]
+        after_refs = [key for key in after_keys if len(key) == 5]
         if (len(set(before_refs)) != len(before_refs) or len(set(after_refs)) != len(after_refs)
                 or Counter(before_refs) != Counter(after_refs)):
             raise ValueError('ambiguous duplicate blocks')
-        before_keys, after_keys = before_refs, after_refs
     matcher = SequenceMatcher(a=before_keys, b=after_keys, autojunk=False)
     changes = []
     for tag, a0, a1, b0, b1 in matcher.get_opcodes():

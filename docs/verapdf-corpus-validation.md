@@ -28,3 +28,5 @@ With `tag-order-v2`, the local math reference maps 595 blocks across 15 pages, i
 
 
 With `tag-order-v3`, the local math reference compares to itself with 595 block references using page/MCID-assisted matching, and emits a review finding because repeated references may be reassigned by an exporter. Full accessibility coverage remains partial. Explicit form-stream references are supported only for uniquely invoked tagged forms; reused forms or mismatched/ambiguous references fail closed. Reapprove earlier baseline manifests only after human review using `pdfproof approve-baseline approved.pdf --out approved-v3.json --confirm-approved`.
+
+`tag-order-v4` additionally permits unrelated unique blocks to change while duplicate block references remain uniquely matched. Earlier manifests require human review and reapproval using `pdfproof approve-baseline approved.pdf --out approved-v4.json --confirm-approved`. Reference-assisted matches remain review items and ambiguous duplicates still fail closed.
