@@ -107,3 +107,7 @@ The `real-verapdf` CI job downloads and checksum-verifies veraPDF 1.30.4 and the
 
 
 Reading-order resolver `tag-order-v4` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v4.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v4.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
+
+## Engineering case study
+
+For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.netlify.app/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.netlify.app/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
