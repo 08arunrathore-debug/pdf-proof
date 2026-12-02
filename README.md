@@ -16,7 +16,7 @@ python -m pytest -q
 
 On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1` instead of the activation command above.
 
-The fixture generator rewrites the synthetic PDFs in `fixtures/`. The [manifest](fixtures/manifest.json) labels the expected outcomes. The synthetic identifier is intentionally public test data, not a real secret. The tests verify that the covered identifier remains extractable and localized, that swapping tags changes the extracted sequence, and that the separate order-only pair renders identically.
+The fixture generator rewrites the synthetic PDFs in `fixtures/`. The [manifest](fixtures/manifest.json) labels the expected outcomes. The synthetic identifier is intentionally public test data, not a real secret. The tests verify that the covered identifier remains extractable and localized, that swapping tags changes the extracted sequence, and that the separate order-only pair renders identically. See the [phase 1 feasibility notes](docs/phase-one-feasibility.md) for the tested scope and unresolved structures.
 
 ## Findings and limits
 
