@@ -73,34 +73,46 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                     text_page = page.get_textpage()
                     try:
                         text = text_page.get_text_range()
-                        if not text.strip() or scope == 'native-text':
+                        if not text.strip() or scope == 'native-text' or 'privacy' in checks:
                             image_detected = False
                             form_detected = False
                             text_mapping_unresolved = False
-                            for obj_index, obj in enumerate(page.get_objects(max_depth=15, textpage=text_page)):
-                                if obj_index >= 10000:
-                                    raise ValueError('page object limit')
-                                if obj.type == pdfium_raw.FPDF_PAGEOBJ_IMAGE:
-                                    image_detected = True
-                                if obj.type == pdfium_raw.FPDF_PAGEOBJ_FORM:
-                                    form_detected = True
-                                if scope == 'native-text' and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
-                                    try:
-                                        obj_text = obj.extract()
-                                        if not obj_text or '\ufffd' in obj_text or obj_text not in text:
+                            object_inspection_unresolved = False
+                            try:
+                                for obj_index, obj in enumerate(page.get_objects(max_depth=15, textpage=text_page)):
+                                    if obj_index >= 10000:
+                                        raise ValueError('page object limit')
+                                    if obj.type == pdfium_raw.FPDF_PAGEOBJ_IMAGE:
+                                        image_detected = True
+                                        if scope != 'native-text' and 'privacy' in checks:
+                                            break
+                                    if obj.type == pdfium_raw.FPDF_PAGEOBJ_FORM:
+                                        form_detected = True
+                                    if scope == 'native-text' and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
+                                        try:
+                                            obj_text = obj.extract()
+                                            if not obj_text or '\ufffd' in obj_text or obj_text not in text:
+                                                text_mapping_unresolved = True
+                                        except Exception:
                                             text_mapping_unresolved = True
-                                    except Exception:
-                                        text_mapping_unresolved = True
+                            except Exception:
+                                if scope == 'native-text' or 'privacy' not in checks:
+                                    raise
+                                object_inspection_unresolved = True
                             if scope == 'native-text' and image_detected:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'image_content_not_inspected'})
                             elif scope == 'native-text' and form_detected:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'nested_form_outside_scope'})
                             elif scope == 'native-text' and text_mapping_unresolved:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'text_mapping_unresolved'})
+                            elif object_inspection_unresolved:
+                                page_coverage.append({'page': page_index + 1, 'reason': 'page_object_inspection_unresolved'})
                             elif not text.strip():
                                 reason = ('no_native_text_image_detected_ocr_disabled' if image_detected
                                           else 'no_native_text_ocr_disabled')
                                 page_coverage.append({'page': page_index + 1, 'reason': reason})
+                            elif image_detected and 'privacy' in checks:
+                                page_coverage.append({'page': page_index + 1, 'reason': 'image_content_not_inspected'})
                         if discovery is not None:
                             findings.extend(discovery.inspect_page(text, page_index + 1))
                         match_counts = counts(text, terms if 'privacy' in checks else (), match_mode)
@@ -216,8 +228,10 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
             },
         }
     if 'privacy' in checks and 'error' not in result and scope != 'native-text':
+        reasons = result.get('page_coverage', [])
         result['coverage']['privacy']['stages'] = {
-            'native_text': {'status': 'completed', 'reason': 'native_text_extracted'},
+            'native_text': {'status': 'partial' if reasons else 'completed',
+                            'reason': 'unsupported_page_content' if reasons else 'native_text_extracted'},
             'object_fields': {'status': ('failed' if result.get('object_fields_error') else 'partial') if terms else 'skipped',
                               'reason': result.get('object_fields_error') or ('unsupported_fields_remain' if terms else 'no_terms_supplied')},
             'overlay_assessment': {'status': 'partial', 'reason': 'limited_top_level_rectangles'},
