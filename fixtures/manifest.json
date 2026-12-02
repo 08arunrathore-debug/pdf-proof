@@ -1,6 +1,7 @@
 {
   "version": 1,
   "synthetic_term": "SYNTHETIC-ID-4826",
+  "expectation_semantics": "Number of finding records per rule when compared against approved.pdf; not occurrence or change-group counts.",
   "fixtures": [
     {"file": "approved.pdf", "expect": {"PRIV-TERM-001": 0, "A11Y-ORDER-001": 0}},
     {"file": "order-swapped.pdf", "expect": {"PRIV-TERM-001": 0, "A11Y-ORDER-001": 1}, "note": "Same page rendering as approved.pdf; structure order is reversed."},

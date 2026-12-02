@@ -16,14 +16,14 @@ python -m pytest -q
 
 On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1` instead of the activation command above.
 
-The fixture generator rewrites the synthetic PDFs in `fixtures/`. The [manifest](fixtures/manifest.json) labels the expected outcomes. The synthetic identifier is intentionally public test data, not a real secret. The tests verify that the covered identifier remains extractable and localized, that swapping tags changes the extracted sequence, and that the separate order-only pair renders identically.
+The fixture generator rewrites the synthetic PDFs in `fixtures/`. The [manifest](fixtures/manifest.json) labels the expected outcomes. The synthetic identifier is intentionally public test data, not a real secret. The tests verify that the covered identifier remains extractable and localized, that swapping tags changes the extracted sequence, and that the separate order-only pair renders identically. See the [phase 1 feasibility notes](docs/phase-one-feasibility.md) for the tested scope and unresolved structures.
 
 ## Findings and limits
 
 - PDFium returns character bounds in PDF page coordinates for the simple, unrotated fixture. The rectangle is painted after the identifier; the test demonstrates extraction and a location within the rectangle, not general overlay detection or proof of visual coverage.
 - The structure probe resolves direct page references and integer MCIDs containing simple `Tj` text. The two columns in the fixture use a simple flat structure. It resolves selected nested structure elements, named properties, text arrays, simple replacement text, tagged images and explicit form-stream references. Nested MCIDs, ambiguous replacement text and forms invoked inside a marked block remain unsupported. It is not a complete parser and must not be used to claim accessibility coverage.
 - Complex nested content references and additional extraction sources remain to be investigated. No PDF/UA conformance claim is made for these hand-built fixtures.
-- Phase 0 buyer interviews and human review require participants and have not been performed.
+- Phase 0 buyer interviews and human review require participants and have not been performed. The [public-source buyer research](docs/phase-zero-desk-research.md) records a conditional product decision and the unverified pilot gate.
 
 The coordinate spike in `spike/geometry.py` maps PDF user-space rectangles through a crop box and clockwise page rotation to normalized displayed coordinates. Tests compare all four rotations against actual PDFium-rendered pixels. This establishes the transform for simple page content; text extraction on more complex pages still needs integration and validation. A synthetic nested form XObject is explicitly rejected by the narrow structure probe; resolving nested content remains future work.
 
