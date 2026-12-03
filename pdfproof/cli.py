@@ -1,6 +1,7 @@
 """CLI for the early shared-engine inventory."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -53,20 +54,23 @@ def main(argv=None):
     approve.add_argument('--confirm-approved', required=True, action='store_true')
     approve.add_argument('--timeout', type=float, default=30)
     args = parser.parse_args(argv)
+    if not math.isfinite(args.timeout) or not 0 < args.timeout <= 86400:
+        parser.error('--timeout must be greater than zero and at most 86400 seconds')
     if args.command == 'approve-baseline':
-        if args.timeout <= 0 or not args.input.is_file() or same_path(args.input, args.out):
-            parser.error('baseline input, output or timeout is invalid')
+        if not args.input.is_file() or same_path(args.input, args.out):
+            parser.error('baseline input or output is invalid')
         inspected = inspect_file(args.input, {'accessibility'}, baseline=args.input, timeout=args.timeout)
         if inspected.get('reading_order', {}).get('status') != 'compared' or not unchanged(args.input, inspected.get('sha256', '')):
             parser.exit(2, 'Baseline could not be inspected reliably; approval was not saved.\n')
         manifest = {'schema_version': 1, 'resolver': 'tag-order-v4', 'sha256': inspected['sha256']}
-        atomic_write(args.out, json.dumps(manifest, indent=2) + '\n')
+        try:
+            atomic_write(args.out, json.dumps(manifest, indent=2) + '\n')
+        except OSError:
+            parser.exit(2, 'Unable to write output.\n')
         return 0
     checks = set(args.checks.split(','))
     if not checks or not checks <= {'privacy', 'accessibility'}:
         parser.error('--checks must contain privacy, accessibility, or both')
-    if args.timeout <= 0:
-        parser.error('--timeout must be positive')
     if args.input.is_dir():
         files = sorted(p for p in args.input.iterdir() if p.is_file() and p.suffix.lower() == '.pdf')
     elif args.input.is_file():
@@ -154,9 +158,12 @@ def main(argv=None):
     # A term may collide with report boilerplate or an escaped string. Fail closed.
     if any(term in output for term in terms for output in (json_output, html_output or '')):
         parser.exit(2, 'Report withheld because it could disclose a supplied term.\n')
-    atomic_write(args.out, json_output)
-    if args.html:
-        atomic_write(args.html, html_output)
+    try:
+        atomic_write(args.out, json_output)
+        if args.html:
+            atomic_write(args.html, html_output)
+    except OSError:
+        parser.exit(2, 'Unable to write output.\n')
     return exit_code(report['policy'])
 
 

@@ -17,6 +17,8 @@ from .order import compare_order
 from .inventory import attachments
 from .overlays import observe
 
+PAGE_OBJECT_MAX_DEPTH = 15
+
 
 def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, scope, output):
     try:
@@ -25,8 +27,13 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             output.put({'error': 'file_size_limit'})
             return
         digest = hashlib.sha256()
+        total = 0
         with file.open('rb') as source:
             for chunk in iter(lambda: source.read(1024 * 1024), b''):
+                total += len(chunk)
+                if total > max_bytes:
+                    output.put({'error': 'file_size_limit'})
+                    return
                 digest.update(chunk)
         findings = []
         object_fields_error = None
@@ -78,16 +85,24 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                             form_detected = False
                             text_mapping_unresolved = False
                             object_inspection_unresolved = False
+                            form_depth_limit = False
                             try:
-                                for obj_index, obj in enumerate(page.get_objects(max_depth=15, textpage=text_page)):
+                                for obj_index, obj in enumerate(page.get_objects(max_depth=PAGE_OBJECT_MAX_DEPTH, textpage=text_page)):
                                     if obj_index >= 10000:
                                         raise ValueError('page object limit')
                                     if obj.type == pdfium_raw.FPDF_PAGEOBJ_IMAGE:
                                         image_detected = True
-                                        if scope != 'native-text' and 'privacy' in checks:
-                                            break
                                     if obj.type == pdfium_raw.FPDF_PAGEOBJ_FORM:
                                         form_detected = True
+                                        # PDFium's iterator silently stops descending at max_depth.
+                                        # An empty form at the boundary is fully inspected, but a
+                                        # populated one may hide images or other content.
+                                        if ('privacy' in checks and scope != 'native-text'
+                                                and obj.level == PAGE_OBJECT_MAX_DEPTH - 1):
+                                            child_count = pdfium_raw.FPDFFormObj_CountObjects(obj)
+                                            if child_count < 0:
+                                                raise ValueError('form object count unavailable')
+                                            form_depth_limit |= child_count > 0
                                     if scope == 'native-text' and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
                                         try:
                                             obj_text = obj.extract()
@@ -113,6 +128,8 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                 page_coverage.append({'page': page_index + 1, 'reason': reason})
                             elif image_detected and 'privacy' in checks:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'image_content_not_inspected'})
+                            if form_depth_limit and 'privacy' in checks:
+                                page_coverage.append({'page': page_index + 1, 'reason': 'page_form_depth_limit'})
                         if discovery is not None:
                             findings.extend(discovery.inspect_page(text, page_index + 1))
                         match_counts = counts(text, terms if 'privacy' in checks else (), match_mode)
