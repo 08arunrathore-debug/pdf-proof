@@ -16,10 +16,36 @@ def safe_xml(data):
     return ET.fromstring(data)
 
 
-def object_strings(pdf, *, max_nodes=10000, max_depth=64):
-    """Yield (source, page, text) for selected fields; fail closed on limits."""
+def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
+    """Yield selected strings, optionally reporting safe source-family errors.
+
+    Without a callback, errors propagate to preserve fail-fast callers. A callback
+    receives only a stable reason code; document-derived exception text is never
+    reported. The traversal budget remains shared across all source families.
+    """
     visited = set()
     nodes = 0
+
+    class BudgetExhausted(Exception):
+        pass
+
+    def isolated(items):
+        try:
+            yield from items
+        except BudgetExhausted:
+            raise
+        except Exception as exc:
+            if on_error is None:
+                raise
+            if nodes > max_nodes:
+                raise BudgetExhausted from None
+            # Never serialize arbitrary parser exceptions or document data.
+            limit_errors = {'content traversal limit', 'object traversal limit',
+                            'field traversal limit', 'attachment traversal limit',
+                            'outline traversal limit', 'nested form depth limit'}
+            reason = ('object_traversal_limit' if isinstance(exc, ValueError) and str(exc) in limit_errors
+                      else 'object_fields_unresolved')
+            on_error(reason)
 
     def value_strings(value, source, page, depth=0):
         nonlocal nodes
@@ -57,20 +83,22 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
                 if child is not None:
                     yield from walk(child, source, keys, depth + 1)
 
-    for _, value in pdf.docinfo.items():
-        if isinstance(value, pikepdf.String):
-            yield ('document_info', None, str(value))
+    def document_info():
+        for _, value in pdf.docinfo.items():
+            if isinstance(value, pikepdf.String):
+                yield ('document_info', None, str(value))
 
-    for _, page_number, key, spec in attachment_references(pdf, max_nodes=max_nodes, max_depth=max_depth):
-        if key is not None:
-            yield from value_strings(key, 'attachment_name_tree_key', page_number)
-        for field in ('/F', '/UF', '/DOS', '/Mac', '/Unix'):
-            value = spec.get(field)
-            if value is not None:
-                yield from value_strings(value, 'attachment_filename', page_number)
-        description = spec.get('/Desc')
-        if description is not None:
-            yield from value_strings(description, 'attachment_description', page_number)
+    def attachment_fields():
+        for _, page_number, key, spec in attachment_references(pdf, max_nodes=max_nodes, max_depth=max_depth):
+            if key is not None:
+                yield from value_strings(key, 'attachment_name_tree_key', page_number)
+            for field in ('/F', '/UF', '/DOS', '/Mac', '/Unix'):
+                value = spec.get(field)
+                if value is not None:
+                    yield from value_strings(value, 'attachment_filename', page_number)
+            description = spec.get('/Desc')
+            if description is not None:
+                yield from value_strings(description, 'attachment_description', page_number)
 
     def rich_text(value, page_number):
         nonlocal nodes
@@ -93,24 +121,39 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
                 yield ('annotation_rich_text', page_number, attribute)
         yield ('annotation_rich_text', page_number, ''.join(root.itertext()))
 
-    for page_number, page in enumerate(pdf.pages, 1):
+    def annotation_field(annotation, key, source, page_number):
+        value = annotation.get(key)
+        if value is not None:
+            if key == '/RC':
+                yield from rich_text(value, page_number)
+            else:
+                yield from value_strings(value, source, page_number)
+
+    def page_annotations(page, page_number):
         for annotation in page.obj.get('/Annots', []):
             for key, source in (('/Contents', 'annotation_contents'), ('/T', 'annotation_author'),
                                 ('/Subj', 'annotation_subject'), ('/RC', 'annotation_rich_text')):
-                value = annotation.get(key)
-                if value is not None:
-                    if key == '/RC':
-                        yield from rich_text(value, page_number)
-                    else:
-                        yield from value_strings(value, source, page_number)
-    # URI strings can carry identifiers even when the visible link text does not.
-    for page_number, page in enumerate(pdf.pages, 1):
+                yield from isolated(annotation_field(annotation, key, source, page_number))
+
+    def annotations():
+        for page_number, page in enumerate(pdf.pages, 1):
+            yield from isolated(page_annotations(page, page_number))
+
+    def link_uri(annotation, page_number):
+        action = annotation.get('/A')
+        if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.URI:
+            uri = action.get('/URI')
+            if isinstance(uri, pikepdf.String):
+                yield ('link_uri', page_number, str(uri))
+
+    def page_link_uris(page, page_number):
         for annotation in page.obj.get('/Annots', []):
-            action = annotation.get('/A')
-            if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.URI:
-                uri = action.get('/URI')
-                if isinstance(uri, pikepdf.String):
-                    yield ('link_uri', page_number, str(uri))
+            yield from isolated(link_uri(annotation, page_number))
+
+    def link_uris():
+        # URI strings can carry identifiers even when the visible link text does not.
+        for page_number, page in enumerate(pdf.pages, 1):
+            yield from isolated(page_link_uris(page, page_number))
 
     def outline(node, depth=0):
         nonlocal nodes
@@ -140,22 +183,26 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
                 yield from outline(child, depth + 1)
             node = node.get('/Next')
 
-    outlines = pdf.Root.get('/Outlines')
-    if outlines is not None and outlines.get('/First') is not None:
+    def bookmarks():
+        outlines = pdf.Root.get('/Outlines')
+        if outlines is not None and outlines.get('/First') is not None:
+            visited.clear()
+            yield from outline(outlines['/First'])
         visited.clear()
-        yield from outline(outlines['/First'])
-    visited.clear()
-    metadata = pdf.Root.get('/Metadata')
-    if metadata is not None:
-        data = metadata.read_bytes()
-        root = safe_xml(data)
-        for element in root.iter():
-            nodes += 1
-            if nodes > max_nodes:
-                raise ValueError('object traversal limit')
-            for value in (element.text, element.tail, *element.attrib.values()):
-                if value:
-                    yield ('xmp_metadata', None, value)
+
+    def xmp():
+        nonlocal nodes
+        metadata = pdf.Root.get('/Metadata')
+        if metadata is not None:
+            data = metadata.read_bytes()
+            root = safe_xml(data)
+            for element in root.iter():
+                nodes += 1
+                if nodes > max_nodes:
+                    raise ValueError('object traversal limit')
+                for value in (element.text, element.tail, *element.attrib.values()):
+                    if value:
+                        yield ('xmp_metadata', None, value)
 
     def marked_content(stream, resources, page_number, ancestors, depth=0):
         nonlocal nodes
@@ -189,12 +236,28 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64):
                     yield from marked_content(obj, obj.get('/Resources', resources), page_number,
                                               ancestors | {identity}, depth + 1)
 
-    for page_number, page in enumerate(pdf.pages, 1):
-        yield from marked_content(page, page.obj.get('/Resources', {}), page_number, set())
-    form = pdf.Root.get('/AcroForm')
-    if form is not None:
-        yield from walk(form.get('/Fields', []), 'form_value', ('/V', '/DV'))
-    visited.clear()
-    structure = pdf.Root.get('/StructTreeRoot')
-    if structure is not None:
-        yield from walk(structure, 'structure_actual_text', ('/ActualText',))
+    def page_marked_content():
+        for page_number, page in enumerate(pdf.pages, 1):
+            def page_content():
+                yield from marked_content(page, page.obj.get('/Resources', {}), page_number, set())
+
+            yield from isolated(page_content())
+
+    def form_values():
+        visited.clear()
+        form = pdf.Root.get('/AcroForm')
+        if form is not None:
+            yield from walk(form.get('/Fields', []), 'form_value', ('/V', '/DV'))
+
+    def structure_replacement_text():
+        visited.clear()
+        structure = pdf.Root.get('/StructTreeRoot')
+        if structure is not None:
+            yield from walk(structure, 'structure_actual_text', ('/ActualText',))
+
+    try:
+        for family in (document_info, attachment_fields, annotations, link_uris, bookmarks,
+                       xmp, page_marked_content, form_values, structure_replacement_text):
+            yield from isolated(family())
+    except BudgetExhausted:
+        on_error('object_traversal_limit')

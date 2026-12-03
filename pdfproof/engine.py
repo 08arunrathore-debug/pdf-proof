@@ -37,27 +37,46 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 digest.update(chunk)
         findings = []
         object_fields_error = None
+        contact_discovery_error = None
+        overlay_assessment_error = None
         with pikepdf.open(file) as pdf:
             pages = len(pdf.pages)
             if pages > max_pages:
                 output.put({'sha256': digest.hexdigest(), 'error': 'page_count_limit'})
                 return
             root = pdf.Root
+            names = root.get('/Names')
             inventory = {'pages': pages, 'tagged': '/StructTreeRoot' in root,
                          'language_present': bool(root.get('/Lang')),
-                         'attachments_present': bool(root.get('/Names', {}).get('/EmbeddedFiles')),
+                         'attachments_present': bool(names.get('/EmbeddedFiles')) if isinstance(names, pikepdf.Dictionary) else False,
                          'bookmarks_present': '/Outlines' in root}
             if 'accessibility' in checks:
                 findings.extend(structure_findings(inventory))
-            inventory['link_annotations'] = sum(
-                1 for page in pdf.pages for annotation in page.obj.get('/Annots', [])
-                if annotation.get('/Subtype') == pikepdf.Name.Link)
-            inventory.update(attachments(pdf))
-            inventory['attachments_present'] = (inventory['attachments_present'] or
-                                                any(inventory['embedded_references_by_source'].values()))
+            try:
+                inventory['link_annotations'] = sum(
+                    1 for page in pdf.pages for annotation in page.obj.get('/Annots', [])
+                    if annotation.get('/Subtype') == pikepdf.Name.Link)
+            except Exception:
+                inventory['link_annotations'] = None
+                inventory['link_inventory_status'] = 'failed'
+                inventory['link_inventory_reason'] = 'link_inventory_unresolved'
+            try:
+                inventory.update(attachments(pdf))
+                inventory['attachments_present'] = (inventory['attachments_present'] or
+                                                    any(inventory['embedded_references_by_source'].values()))
+                inventory['attachment_inventory_status'] = 'completed'
+            except Exception:
+                # A malformed name tree or file reference must not suppress
+                # independent page and object-field findings.
+                inventory['attachments_present'] = None
+                inventory['embedded_references_by_source'] = None
+                inventory['embedded_file_contents_inspected'] = False
+                inventory['attachment_inventory_status'] = 'failed'
+                inventory['attachment_inventory_reason'] = 'attachment_inventory_unresolved'
             if 'privacy' in checks and terms and scope != 'native-text':
+                object_errors = []
                 try:
-                    for source, page_number, text in object_strings(pdf):
+                    for source, page_number, text in object_strings(pdf, on_error=object_errors.append):
                         for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                             if count:
                                 findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
@@ -66,9 +85,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                                  'term_index': term_index, 'count': count, 'match_mode': match_mode,
                                                  'description': 'A supplied term was found in a PDF field.',
                                                  'action': 'Remove the sensitive content in the source document and export again.'})
-                except Exception as exc:
-                    object_fields_error = ('object_traversal_limit' if isinstance(exc, ValueError) and
-                                           str(exc) in ('content traversal limit', 'object traversal limit', 'field traversal limit')
+                except Exception:
+                    object_errors.append('object_fields_unresolved')
+                if object_errors:
+                    object_fields_error = ('object_traversal_limit' if 'object_traversal_limit' in object_errors
                                            else 'object_fields_unresolved')
         if checks:
             discovery = ContactDiscovery() if 'privacy' in checks and scope != 'native-text' else None
@@ -131,7 +151,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                             if form_depth_limit and 'privacy' in checks:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'page_form_depth_limit'})
                         if discovery is not None:
-                            findings.extend(discovery.inspect_page(text, page_index + 1))
+                            try:
+                                findings.extend(discovery.inspect_page(text, page_index + 1))
+                            except Exception:
+                                contact_discovery_error = 'contact_discovery_unresolved'
                         match_counts = counts(text, terms if 'privacy' in checks else (), match_mode)
                         mapping = normalized_with_spans(text) if match_mode == 'normalized' and any(match_counts) else None
                         for term_index, count in enumerate(match_counts, 1):
@@ -154,7 +177,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                         finding['bounds'] = None
                                 findings.append(finding)
                         if discovery is not None and scope != 'native-text':
-                            findings.extend(observe(page, [f for f in findings if f.get('page') == page_index + 1], page_index + 1))
+                            try:
+                                findings.extend(observe(page, [f for f in findings if f.get('page') == page_index + 1], page_index + 1))
+                            except Exception:
+                                overlay_assessment_error = 'overlay_assessment_unresolved'
                     finally:
                         text_page.close()
                         page.close()
@@ -191,7 +217,9 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             except Exception:
                 order_status = 'unresolved_tag_mapping'
         output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings,
-                    'page_coverage': page_coverage, 'scope': scope, 'object_fields_error': object_fields_error, 'reading_order': {'status': order_status, 'sequence': order_sequence, 'alignment': order_alignment,
+                    'page_coverage': page_coverage, 'scope': scope, 'object_fields_error': object_fields_error,
+                    'contact_discovery_error': contact_discovery_error, 'overlay_assessment_error': overlay_assessment_error,
+                    'reading_order': {'status': order_status, 'sequence': order_sequence, 'alignment': order_alignment,
                                                                    'approval': 'not_verified' if baseline is not None else 'not_requested'}})
     except pikepdf.PasswordError:
         output.put({'error': 'encrypted_or_password_required'})
@@ -251,7 +279,10 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
                             'reason': 'unsupported_page_content' if reasons else 'native_text_extracted'},
             'object_fields': {'status': ('failed' if result.get('object_fields_error') else 'partial') if terms else 'skipped',
                               'reason': result.get('object_fields_error') or ('unsupported_fields_remain' if terms else 'no_terms_supplied')},
-            'overlay_assessment': {'status': 'partial', 'reason': 'limited_top_level_rectangles'},
+            'contact_discovery': {'status': 'failed' if result.get('contact_discovery_error') else 'partial',
+                                  'reason': result.get('contact_discovery_error') or 'native_text_patterns_only'},
+            'overlay_assessment': {'status': 'failed' if result.get('overlay_assessment_error') else 'partial',
+                                   'reason': result.get('overlay_assessment_error') or 'limited_top_level_rectangles'},
             'ocr': {'status': 'skipped', 'reason': 'ocr_disabled'},
         }
     if 'accessibility' in checks and 'error' not in result:
@@ -262,4 +293,9 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
                               'reason': 'limited_tag_mapping' if status == 'compared' else status},
             'verapdf': {'status': 'skipped', 'reason': 'not_requested'},
         }
+    if 'privacy' in checks and scope != 'native-text' and 'error' not in result:
+        for field in ('attachment', 'link'):
+            if result.get('inventory', {}).get(f'{field}_inventory_status') == 'failed':
+                result['coverage']['privacy']['stages'][f'{field}_inventory'] = {
+                    'status': 'failed', 'reason': f'{field}_inventory_unresolved'}
     return result
