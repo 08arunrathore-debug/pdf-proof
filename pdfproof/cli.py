@@ -149,7 +149,8 @@ def main(argv=None):
                     coverage['reason'] = 'input_changed_or_unavailable'
     # File paths are document-derived and may themselves contain supplied terms.
     for index, document in enumerate(documents, 1):
-        if any(term in document['file'] for term in terms):
+        path_text = normalize(document['file']) if args.match == 'normalized' else document['file']
+        if any((normalize(term) if args.match == 'normalized' else term) in path_text for term in terms):
             document['file'] = f'[redacted document {index}]'
     report = {'schema_version': '0.1', 'documents': documents,
               'policy': evaluate(documents, args.fail_on)}

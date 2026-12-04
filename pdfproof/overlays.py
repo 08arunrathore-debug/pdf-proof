@@ -42,7 +42,7 @@ def rectangle(obj):
 def observe(page, page_findings, page_number):
     """Report possible overlaps; clipping, blend modes, and visibility are unresolved."""
     matches = [(f['term_index'], box) for f in page_findings
-               if f.get('source') == 'page_text' and f.get('match_mode') == 'exact'
+               if f.get('source') == 'page_text' and f.get('match_mode') in ('exact', 'normalized')
                for box in (f.get('bounds') or [])]
     if not matches:
         return []
