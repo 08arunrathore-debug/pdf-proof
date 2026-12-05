@@ -84,3 +84,56 @@ def test_real_corpus_when_configured():
         status, findings = validate(Path(executable), path, 30)
         assert status['status'] == 'completed'
         assert [(finding['rule_id'], finding['count']) for finding in findings] == expected
+
+        # Exercise real validation through the CLI, policy and both renderers.
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / 'report.json'
+            html = Path(temporary) / 'report.html'
+            result = subprocess.run([
+                sys.executable, '-m', 'pdfproof.cli', 'check', str(path),
+                '--checks', 'accessibility', '--verapdf', executable,
+                '--baseline', str(path), '--out', str(report), '--html', str(html),
+            ], capture_output=True, check=False)
+            assert result.returncode == 2  # Full accessibility still needs human review.
+            document = json.loads(report.read_text(encoding='utf-8'))['documents'][0]
+            assert document['verapdf']['status'] == 'completed'
+            assert document['coverage']['accessibility']['stages']['verapdf']['status'] == 'completed'
+            assert document['coverage']['privacy']['reason'] == 'not_requested'
+            assert [(f['rule_id'], f['count']) for f in document['findings']
+                    if f['source'] == 'verapdf'] == expected
+            if kind == 'pass':
+                assert document['reading_order']['status'] == 'compared'
+                assert len(document['reading_order']['sequence']) == 4
+                assert not any(f['rule_id'] == 'A11Y-ORDER-001' for f in document['findings'])
+            text = html.read_text(encoding='utf-8')
+            assert 'PDF/UA-1' in text and 'completed' in text
+            for rule, _ in expected:
+                assert rule in text
+
+
+@pytest.mark.parametrize('compliant,exit_code', [('true', 1), ('false', 0)])
+def test_validator_exit_must_agree_with_report(monkeypatch, tmp_path, compliant, exit_code):
+    from types import SimpleNamespace
+    from pdfproof.verapdf import validate
+
+    contents = sample(compliant=compliant)
+    if compliant == 'true':
+        contents = contents.replace(contents[contents.index(b'<rule '):contents.index(b'</rule>') + 7], b'')
+
+    def run(args, stdout, **kwargs):
+        stdout.write(contents)
+        return SimpleNamespace(returncode=exit_code)
+
+    monkeypatch.setattr('pdfproof.verapdf.subprocess.run', run)
+    status, findings = validate('validator', tmp_path / 'file.pdf', 1)
+    assert status == {'status': 'failed', 'reason': 'validator_invalid_report'}
+    assert findings == []
+
+
+def test_failed_rule_requires_positive_count():
+    with pytest.raises(ValueError):
+        parse_report(sample().replace(b'failedChecks="2"', b'failedChecks="0"'))

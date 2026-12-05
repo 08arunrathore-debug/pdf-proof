@@ -39,7 +39,7 @@ def parse_report(data):
         test = rule.get('testNumber', '')
         specification = rule.get('specification', '')
         failed = rule.get('failedChecks', '')
-        if specification != 'ISO 14289-1:2014' or not re.fullmatch(r'[0-9.]+', clause) or not test.isdigit() or not failed.isdigit():
+        if specification != 'ISO 14289-1:2014' or not re.fullmatch(r'[0-9.]+', clause) or not test.isdigit() or not failed.isdigit() or int(failed) == 0:
             raise ValueError('invalid validator rule')
         findings.append({'module': 'accessibility', 'rule_id': f'veraPDF:{clause}:{test}',
                          'result_type': 'review', 'severity': 'high', 'source': 'verapdf', 'page': None,
@@ -63,6 +63,8 @@ def validate(executable, pdf, timeout):
             if result.returncode not in (0, 1) or output.stat().st_size > MAX_REPORT:
                 return {'status': 'failed', 'reason': 'validator_failed'}, []
             findings = parse_report(output.read_bytes())
+            if result.returncode != (1 if findings else 0):
+                return {'status': 'failed', 'reason': 'validator_invalid_report'}, []
             return {'status': 'completed', 'profile': 'PDF/UA-1', 'version': VERSION}, findings
     except subprocess.TimeoutExpired:
         return {'status': 'failed', 'reason': 'validator_timeout'}, []

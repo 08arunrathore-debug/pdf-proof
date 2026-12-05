@@ -37,7 +37,7 @@ python -c "from pathlib import Path; Path('synthetic-terms.txt').write_text('SYN
 pdfproof check fixtures/defective.pdf --checks privacy,accessibility --terms synthetic-terms.txt --baseline fixtures/approved.pdf --out pilot-defective.json --html pilot-defective.html
 ```
 
-Open the HTML report locally. Expect a confirmed page-text finding for the synthetic identifier and partial coverage. The page-text finding may have normalized bounds; these locate extracted text and do not prove an overlay. The generated defective fixture also swaps tag order; the experimental comparison against the supplied approved fixture should report a reading-order change. This resolver handles only simple flat tagged structures and cannot establish general reading-order correctness.
+Open the HTML report locally. Expect a confirmed page-text finding for the synthetic identifier and partial coverage. The page-text finding may have normalized bounds; these locate extracted text and do not prove an overlay. The generated defective fixture also swaps tag order; the experimental comparison against the supplied approved fixture should report a reading-order change. The resolver supports selected nested tags, text arrays, replacement text, tagged images and explicit uniquely invoked form-stream references. It cannot establish general reading-order correctness; see the [Phase 4 coverage and human review procedure](phase-four-accessibility.md).
 
 Run the corrected fixture with the same terms file:
 
