@@ -13,7 +13,7 @@ The command used for each downloaded fixture was:
 verapdf --format xml --flavour ua1 /path/to/fixture.pdf > report.xml
 ```
 
-The runner parsed both actual XML outputs. A failed PDF/UA rule is a completed validation with a finding; a missing executable, version mismatch, timeout, invalid output, or execution failure is an incomplete validation. Windows and macOS execution of the real validator has not yet been verified.
+The runner parsed both actual XML outputs. A failed PDF/UA rule is a completed validation with a finding; a missing executable, version mismatch, timeout, invalid output, or execution failure is an incomplete validation. The merged Phase 3 PR workflow [47136026665](https://github.com/08arunrathore-debug/pdf-proof/actions/runs/47136026665) passed its real-validator jobs on Windows, macOS and Linux. That is evidence for that commit and pinned corpus, not every PDF or platform configuration.
 
 ## Reading-order observations
 
@@ -30,3 +30,28 @@ With `tag-order-v2`, the local math reference maps 595 blocks across 15 pages, i
 With `tag-order-v3`, the local math reference compares to itself with 595 block references using page/MCID-assisted matching, and emits a review finding because repeated references may be reassigned by an exporter. Full accessibility coverage remains partial. Explicit form-stream references are supported only for uniquely invoked tagged forms; reused forms or mismatched/ambiguous references fail closed. Reapprove earlier baseline manifests only after human review using `pdfproof approve-baseline approved.pdf --out approved-v3.json --confirm-approved`.
 
 `tag-order-v4` additionally permits unrelated unique blocks to change while duplicate block references remain uniquely matched. Earlier manifests require human review and reapproval using `pdfproof approve-baseline approved.pdf --out approved-v4.json --confirm-approved`. Reference-assisted matches remain review items and ambiguous duplicates still fail closed.
+
+## Phase 4 revalidation
+
+On Linux, reran the real 1.30.4 binary against both checksum-pinned fixtures.
+The expected pass and fail outcomes above were reproduced. The real-corpus test
+now also runs each through the CLI and asserts the validator stage, rule counts,
+JSON, HTML, independent module coverage and exit 2. The public pass fixture
+compares to itself as four blocks without an order finding.
+
+Reran the local math reference with v4: 595 block references, status `compared`,
+alignment `page_mcid_assisted`, and review rule `A11Y-ORDER-002`. No order-change
+finding is produced against itself. This does not demonstrate human agreement.
+The local PDF and its reports are not committed.
+
+```sh
+export PDFPROOF_VERAPDF=/absolute/path/to/verapdf
+export PDFPROOF_VERAPDF_CORPUS=/directory/containing/pinned/fixtures
+python -m pytest -q tests/test_verapdf.py
+pdfproof check tests/test_docs/BPG-Math-in-PDF.pdf --checks accessibility --baseline tests/test_docs/BPG-Math-in-PDF.pdf --out math.json --html math.html
+```
+
+The second command requires the user-provided reference and returns 2. To prepare
+the pinned binary and fixtures as CI does, use `python scripts/prepare_verapdf_ci.py`
+with `RUNNER_TEMP` and `GITHUB_ENV` pointing to writable local paths. Java is required.
+See [Phase 4](phase-four-accessibility.md) for supported and unresolved patterns.

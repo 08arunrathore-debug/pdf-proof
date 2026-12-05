@@ -83,6 +83,10 @@ Proposed exit codes: **0** for completed checks without blocking findings, **1**
 | 6 · Private pilot, week 6 | Have reviewers run two consecutive releases on their machines. Collect opt-in aggregate counts, reviewer decisions, review time, install failures and runtime. Ask which check they would pay to keep. | Target repeat use by one team and one paid-pilot commitment. Record objections separately from technical defects. |
 | 7 · Hardening and launch, weeks 7–8 | Fix recurring pilot issues, rerun fixtures, pin versions, document coverage and license obligations, publish a versioned package and sample reports, and provide baseline upgrade instructions. | A clean install reproduces the reference report. A pilot user completes the full export–check–fix–rerun workflow independently. |
 
+Phase 4 engineering verification and supported mappings are recorded in the
+[accessibility verification procedure](docs/phase-four-accessibility.md). The human
+screen-reader agreement gate is pending; automated comparison alone does not close it.
+
 ## 6. Verification checklist
 
 - **Privacy controls:** true removal versus a drawn rectangle, searchable hidden text, a term split across text runs, repeated terms, ActualText-only leakage, a form field, and a deliberate public email address.

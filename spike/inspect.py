@@ -36,8 +36,9 @@ def locate_term(path: Path, term: str) -> list[dict]:
 def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, max_operators: int = 100000, max_image_bytes: int = 8 * 1024 * 1024) -> list[dict]:
     """Resolve nested structure elements with direct page MCIDs and simple text.
 
-    Form content references, nested MCIDs and ambiguous replacement text are
-    rejected to avoid silently treating incomplete mappings as complete.
+    Explicit MCR references to uniquely invoked form streams are supported.
+    Reused forms, nested MCIDs and ambiguous replacement text are rejected
+    rather than silently treating incomplete mappings as complete.
     """
     with pikepdf.open(path) as pdf:
         pages = {page.obj.objgen: i + 1 for i, page in enumerate(pdf.pages)}

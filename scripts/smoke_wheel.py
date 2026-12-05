@@ -41,4 +41,47 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
         if 'SYNTHETIC-ID-4826' in report.read_text(encoding='utf-8') or 'SYNTHETIC-ID-4826' in html.read_text(encoding='utf-8'):
             raise SystemExit('Installed-wheel report leaked a supplied term')
 
-print("Fresh wheel installation and scoped CLI checks passed")
+    # This synthetic baseline is approved only for this automated test. Actual
+    # publisher baselines require a human to review the intended sequence.
+    approval = work / 'approved.json'
+    baseline = work / 'fixtures' / 'approved.pdf'
+    subprocess.run([str(command), 'approve-baseline', str(baseline), '--out', str(approval),
+                    '--confirm-approved'], cwd=work, check=True)
+    for filename, changed in [('approved.pdf', False), ('order-swapped.pdf', True),
+                              ('corrected.pdf', False)]:
+        result = subprocess.run([str(command), 'check', str(work / 'fixtures' / filename),
+                                 '--checks', 'accessibility', '--baseline', str(baseline),
+                                 '--baseline-approval', str(approval),
+                                 '--out', str(report), '--html', str(html)], cwd=work, capture_output=True)
+        data = json.loads(report.read_text(encoding='utf-8'))
+        document = data['documents'][0]
+        findings = [f for f in document['findings'] if f['rule_id'] == 'A11Y-ORDER-001']
+        if (result.returncode != 2 or document['reading_order']['status'] != 'compared'
+                or document['reading_order']['approval'] != 'verified' or bool(findings) != changed
+                or document['coverage']['privacy']['reason'] != 'not_requested'):
+            raise SystemExit('Installed accessibility demo produced an unexpected outcome')
+        if changed and (findings[0]['classification'] != 'order_changed'
+                        or not all(ref['page'] == 1 and ref['mcid'] in (0, 1)
+                                   for change in findings[0]['changes']
+                                   for ref in change['before'] + change['after'])
+                        or 'order_changed' not in html.read_text(encoding='utf-8')):
+            raise SystemExit('Installed accessibility report omitted localized order changes')
+        evidence = report.read_text(encoding='utf-8') + html.read_text(encoding='utf-8')
+        if any(text in evidence for text in ('First paragraph', 'Second paragraph')):
+            raise SystemExit('Installed accessibility report disclosed block content')
+
+
+    for filename, defective in [('defective.pdf', True), ('corrected.pdf', False)]:
+        result = subprocess.run([str(command), 'check', str(work / 'fixtures' / filename),
+                                 '--checks', 'privacy,accessibility', '--terms', str(terms),
+                                 '--baseline', str(baseline), '--baseline-approval', str(approval),
+                                 '--out', str(report), '--html', str(html)], cwd=work, capture_output=True)
+        document = json.loads(report.read_text(encoding='utf-8'))['documents'][0]
+        confirmed = any(f['result_type'] == 'confirmed_match' for f in document['findings'])
+        order_changed = any(f['rule_id'] == 'A11Y-ORDER-001' for f in document['findings'])
+        if result.returncode != 2 or confirmed != defective or order_changed != defective:
+            raise SystemExit('Installed combined demo failed to distinguish defective and corrected exports')
+        if 'SYNTHETIC-ID-4826' in report.read_text(encoding='utf-8') + html.read_text(encoding='utf-8'):
+            raise SystemExit('Installed combined demo disclosed a supplied term')
+
+print("Fresh wheel installation and privacy and accessibility CLI checks passed")

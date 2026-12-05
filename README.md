@@ -1,6 +1,6 @@
 # PDF Proof
 
-PDF Proof is an early local PDF inspection preview described in [the build plan](PDF_Proof_Build_Plan.md). It provides a CLI with partial privacy and accessibility checks and offline reports. It is not yet a complete release checker: policy thresholds, general reading-order comparison and other coverage remain unfinished.
+PDF Proof is an early local PDF inspection preview described in [the build plan](PDF_Proof_Build_Plan.md). It provides a CLI with partial privacy and accessibility checks and offline reports. It is not yet a complete release checker: general reading-order comparison and other coverage remain incomplete; configurable policy thresholds are implemented.
 
 ## Run
 
@@ -49,7 +49,9 @@ For exact native page-text matches, findings may include `bounds`: one normalize
 
 ## Build and installation checks
 
-To build a wheel, run `python -m pip install build` and `python -m build --wheel`. `python scripts/smoke_wheel.py` installs the wheel into a fresh temporary environment and exercises the installed command and both report formats. The CI workflow runs the test suite and this smoke check on Linux, Windows, and macOS with Python 3.11 and 3.13. Dependency downloads are needed for installation; running the checks themselves does not require a network connection. At this preview stage, exit code 2 means coverage is incomplete even if a report was produced, so it cannot yet provide the planned passing CI release gate.
+To build a wheel, run `python -m pip install build` and `python -m build --wheel`. `python scripts/smoke_wheel.py` installs the wheel into a fresh temporary environment and exercises the installed command and both report formats. The CI workflow runs the test suite and this smoke check on Linux, Windows, and macOS with Python 3.11 and 3.13. Dependency downloads are needed for installation; running the checks themselves does not require a network connection. Full-scope checks return exit code 2 even when a report is produced. The explicitly scoped native-text workflow below can provide a passing CI gate within its supported scope.
+
+For Phase 4 verified behavior and the pending human agreement gate, see the [accessibility verification procedure](docs/phase-four-accessibility.md).
 
 For a supervised local evaluation, see the [private pilot runbook](docs/private-pilot.md). The pilot workflow remains a preview; its experimental baseline comparison does not cover general PDFs or full accessibility checks.
 
