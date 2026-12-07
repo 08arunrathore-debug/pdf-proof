@@ -98,7 +98,9 @@ def test_http_origin_token_and_report_boundary(tmp_path):
             report_response = urlopen(origin + data['json'])
             assert report_response.headers['Cache-Control'] == 'no-store'
             assert json.load(report_response)['documents'][0]['findings'] == []
-            assert urlopen(origin + data['html']).status == 200
+            html_response = urlopen(origin + data['html'])
+            assert html_response.status == 200
+            assert b'Back to document checks' in html_response.read()
         finally:
             server.shutdown()
             thread.join()

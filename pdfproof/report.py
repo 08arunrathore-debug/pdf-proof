@@ -88,7 +88,7 @@ def render_html(report):
             if coverage.get('scope'):
                 parts.append(f'<small>Scope: {text(coverage["scope"])}</small>')
             parts.append('</div>')
-        parts.append('</div><h3 class="section-title">Findings <span>Review the issue, location, and recommended next step.</span></h3>')
+        parts.append(f'</div><nav class="section-nav" aria-label="Document {i} sections"><a href="#findings-{i}">Findings</a><a href="#coverage-{i}">Coverage</a><a href="#main">Back to top</a></nav><h3 id="findings-{i}" class="section-title">Findings <span>Review the issue, location, and recommended next step.</span></h3>')
         if not doc['findings']:
             parts.append('<div class="empty"><strong>No findings reported.</strong><p>Check coverage before interpreting this result. Unsupported or failed checks may leave content uninspected.</p></div>')
         for number, finding in enumerate(doc['findings'], 1):
@@ -117,7 +117,7 @@ def render_html(report):
                              '<p>Displayed page coordinates, from 0 to 1 with a top-left origin. Geometry alone does not prove final visibility or visual coverage.</p>'
                              f'<pre>{text(finding["bounds"])}</pre></details>')
             parts.append('</article>')
-        parts.append('<h3 class="section-title">Coverage details <span>Completed, partial, skipped, and failed stages remain distinct.</span></h3>'
+        parts.append(f'<h3 id="coverage-{i}" class="section-title">Coverage details <span>Completed, partial, skipped, and failed stages remain distinct.</span></h3>'
                      '<div class="table-scroll" role="region" aria-label="Inspection coverage" tabindex="0"><table><caption>Module and stage coverage</caption>'
                      '<thead><tr><th scope="col">Check / stage</th><th scope="col">Status</th><th scope="col">Reason</th></tr></thead><tbody>')
         for module, coverage in doc['coverage'].items():

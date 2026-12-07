@@ -26,6 +26,8 @@ def test_policy_is_distinct_from_finding_count(status, headline):
     assert 'Check coverage before interpreting this result.' in html
     assert '<script' not in html and '<link' not in html
     assert '<main id="main"' in html and 'Skip to report' in html
+    assert 'href="#findings-1"' in html and 'href="#coverage-1"' in html
+    assert 'http://127.0.0.1' not in html
     assert '<caption>Module and stage coverage</caption>' in html
     assert 'scope="col"' in html and 'scope="row"' in html
 

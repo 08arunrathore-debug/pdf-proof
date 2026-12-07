@@ -110,6 +110,13 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status, data, content_type='application/json'):
         if not isinstance(data, bytes):
             data = json.dumps(data).encode('utf-8')
+        if content_type.startswith('text/html') and b'OFFLINE REVIEW REPORT' in data:
+            # Only the serving adapter knows where the live checker is. The
+            # standalone renderer must not create a broken filesystem home link.
+            home = f'http://127.0.0.1:{self.server.server_port}/#new-check'
+            navigation = (f'<nav aria-label="Report navigation"><a class="back-link" href="{home}">'
+                          '← Back to document checks</a></nav>').encode('utf-8')
+            data = data.replace(b'<span>OFFLINE REVIEW REPORT</span>', navigation, 1)
         self.send_response(status)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
