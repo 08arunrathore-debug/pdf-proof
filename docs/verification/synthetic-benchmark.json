@@ -1,0 +1,132 @@
+{
+  "scope": "four synthetic one-page fixtures; no customer accuracy or performance claim",
+  "revision": "4140f267188783d4ebc3822493e5e54c26ddd8c9",
+  "working_tree_dirty": true,
+  "benchmark_script_sha256": "1a1a8e0e4c3603c9b79fee97671782b880894a9b9b7fc5d9cd5de6cbbbb791e6",
+  "fixture_manifest_sha256": "68c66c770010f4a2fab211109a8a5a2f6529823eb60eed96745e6ca344dc7607",
+  "corpus_size": 4,
+  "repeats_per_fixture_per_workflow": 5,
+  "environment": {
+    "os": "Linux",
+    "os_release": "7.0.0-43-generic",
+    "architecture": "x86_64",
+    "cpu": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+    "python": "3.14.4",
+    "pikepdf": "10.18.3",
+    "pypdfium2": "5.15.2"
+  },
+  "rules": {
+    "PRIV-TERM-001": {
+      "cases": 4,
+      "expected_positive": 1,
+      "detected_positive": 1,
+      "missed_positive": 0,
+      "unexpected_positive": 0
+    },
+    "A11Y-ORDER-001": {
+      "cases": 4,
+      "expected_positive": 2,
+      "detected_positive": 2,
+      "missed_positive": 0,
+      "unexpected_positive": 0
+    },
+    "PRIV-OVERLAY-001": {
+      "cases": 4,
+      "expected_positive": 1,
+      "detected_positive": 1,
+      "missed_positive": 0,
+      "unexpected_positive": 0
+    }
+  },
+  "unchanged_inputs": true,
+  "measurements": [
+    {
+      "fixture": "approved.pdf",
+      "workflow": "full",
+      "runs": 5,
+      "median_seconds": 0.4679,
+      "p95_seconds_nearest_rank": 0.5681,
+      "exit_codes": [
+        2
+      ]
+    },
+    {
+      "fixture": "approved.pdf",
+      "workflow": "native-text",
+      "runs": 5,
+      "median_seconds": 0.3166,
+      "p95_seconds_nearest_rank": 0.4186,
+      "exit_codes": [
+        0
+      ]
+    },
+    {
+      "fixture": "order-swapped.pdf",
+      "workflow": "full",
+      "runs": 5,
+      "median_seconds": 0.3175,
+      "p95_seconds_nearest_rank": 0.3662,
+      "exit_codes": [
+        2
+      ]
+    },
+    {
+      "fixture": "order-swapped.pdf",
+      "workflow": "native-text",
+      "runs": 5,
+      "median_seconds": 0.3666,
+      "p95_seconds_nearest_rank": 0.4716,
+      "exit_codes": [
+        0
+      ]
+    },
+    {
+      "fixture": "defective.pdf",
+      "workflow": "full",
+      "runs": 5,
+      "median_seconds": 0.3149,
+      "p95_seconds_nearest_rank": 0.3152,
+      "exit_codes": [
+        2
+      ]
+    },
+    {
+      "fixture": "defective.pdf",
+      "workflow": "native-text",
+      "runs": 5,
+      "median_seconds": 0.3158,
+      "p95_seconds_nearest_rank": 0.3679,
+      "exit_codes": [
+        1
+      ]
+    },
+    {
+      "fixture": "corrected.pdf",
+      "workflow": "full",
+      "runs": 5,
+      "median_seconds": 0.4753,
+      "p95_seconds_nearest_rank": 0.8703,
+      "exit_codes": [
+        2
+      ]
+    },
+    {
+      "fixture": "corrected.pdf",
+      "workflow": "native-text",
+      "runs": 5,
+      "median_seconds": 0.3665,
+      "p95_seconds_nearest_rank": 1.1199,
+      "exit_codes": [
+        0
+      ]
+    }
+  ],
+  "limitations": [
+    "Only three labeled rules are measured.",
+    "Counts use distinct fixture cases, not repeated runs.",
+    "Timing includes CLI startup, inspection and report writes; no warmup excluded.",
+    "The scoped clean controls produced no false policy blocks.",
+    "Full scope remains incomplete (exit 2), including clean controls.",
+    "No OCR, human review, real-world precision or production latency is measured."
+  ]
+}

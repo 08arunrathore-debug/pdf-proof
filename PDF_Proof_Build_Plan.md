@@ -95,6 +95,12 @@ and dependency requirements. Fresh-wheel automation
 verifies the workflow; independent unfamiliar-developer acceptance remains a
 human gate, alongside the Phase 4 screen-reader review and Phase 6 live pilot.
 
+Pilot and launch preparation now includes a blank
+[human acceptance record](docs/pilot-acceptance.md), a reproducible synthetic
+benchmark and runtime-notice inventory in the
+[hardening evidence](docs/hardening-evidence.md). These do not satisfy human
+review, customer validation or release authorization gates.
+
 ## 6. Verification checklist
 
 - **Privacy controls:** true removal versus a drawn rectangle, searchable hidden text, a term split across text runs, repeated terms, ActualText-only leakage, a form field, and a deliberate public email address.

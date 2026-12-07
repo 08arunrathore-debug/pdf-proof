@@ -97,3 +97,8 @@ Stop with Ctrl+C when finished, and handle downloaded reports as private files.
 Exit 2 and partial coverage must remain visible even when no findings are listed.
 An unfamiliar developer still needs to perform the install–check–fix–rerun task
 independently; automated smoke tests do not establish that human usability gate.
+
+Use the [acceptance record](pilot-acceptance.md) to record screen-reader, independent
+installation, and two-release outcomes. Leave unavailable evidence unverified.
+The [hardening evidence](hardening-evidence.md) separates synthetic measurements
+from human and customer metrics.

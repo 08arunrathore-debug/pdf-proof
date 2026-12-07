@@ -152,3 +152,8 @@ pilot tasks; automated browser checks do not establish conformance.
 See the [Phase 5 installation and integration handoff](docs/phase-five-integration.md)
 for activation-free Windows/Linux wheel commands, dependency inventory, recorded
 cross-platform evidence, report-reference checks and the remaining human acceptance gate.
+
+For repeatable synthetic timing, per-rule labels, dependency-notice evidence and
+blank human acceptance forms, see the [hardening evidence](docs/hardening-evidence.md)
+and [pilot acceptance record](docs/pilot-acceptance.md). These do not claim a
+completed customer pilot or authorize a release.

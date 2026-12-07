@@ -239,6 +239,8 @@ def main():
     parser.add_argument('--port', type=int, default=0)
     parser.add_argument('--verapdf', type=Path, help='Optional pinned veraPDF 1.30.4 launcher')
     args = parser.parse_args()
+    if not 0 <= args.port <= 65535:
+        parser.error('--port must be between 0 and 65535')
     frontend = Path(__file__).resolve().parent / 'ui'
     with tempfile.TemporaryDirectory(prefix='pdfproof-reports-') as temporary:
         work = Path(temporary)
@@ -246,7 +248,11 @@ def main():
         prepare_demo(frontend, assets)
         reports = work / 'reports'
         reports.mkdir()
-        with LocalServer(('127.0.0.1', args.port), assets, reports, validator=args.verapdf) as server:
+        try:
+            server = LocalServer(('127.0.0.1', args.port), assets, reports, validator=args.verapdf)
+        except OSError:
+            parser.exit(2, 'Unable to start the local server. The selected port may already be in use. Try --port 0.\n')
+        with server:
             print(f'PDF Proof: http://127.0.0.1:{server.server_port}/', flush=True)
             try:
                 server.serve_forever()

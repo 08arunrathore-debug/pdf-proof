@@ -120,3 +120,30 @@ def test_web_threshold_and_withheld_report(tmp_path):
     with pytest.raises(RequestError, match='No report was produced'):
         run_check(payload, output)
     assert not list(output.iterdir())
+
+
+@pytest.mark.parametrize('port', ['-1', '65536'])
+def test_invalid_server_port_is_actionable(port):
+    import subprocess
+    import sys
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.web', '--port', port], capture_output=True)
+    assert result.returncode == 2
+    assert b'--port must be between 0 and 65535' in result.stderr
+    assert b'Traceback' not in result.stderr
+
+
+def test_busy_port_has_recovery_message(monkeypatch, capsys):
+    import socket
+    import sys
+    from pdfproof import web
+    # No fixture processing is needed to exercise the actual OS bind failure.
+    monkeypatch.setattr(web, 'prepare_demo', lambda frontend, destination: destination.mkdir())
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen()
+        monkeypatch.setattr(sys, 'argv', ['pdfproof-web', '--port', str(listener.getsockname()[1])])
+        with pytest.raises(SystemExit) as error:
+            web.main()
+        assert error.value.code == 2
+    output = capsys.readouterr().err
+    assert 'Try --port 0' in output and 'Traceback' not in output
