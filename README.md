@@ -113,3 +113,14 @@ Reading-order resolver `tag-order-v4` replaces earlier versions. After human rev
 ## Engineering case study
 
 For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.netlify.app/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.netlify.app/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
+
+## Local browser demo
+
+After installing the project into your environment, run `python scripts/demo.py`
+from the repository. It generates synthetic PDFs and reports in a temporary
+folder, then prints a localhost URL using an available port. Use `--port 41309`
+to choose a port explicitly; press Ctrl+C to stop and remove the temporary files.
+The responsive frontend links the defective and corrected PDFs, HTML and JSON,
+and explains incomplete coverage. It has keyboard navigation, a skip link,
+visible focus, native expandable details and reduced-motion support. It displays
+saved synthetic results; uploading and live scanning are not implemented.
