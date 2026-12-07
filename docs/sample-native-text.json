@@ -17,14 +17,19 @@
           "file_annotations": 0
         },
         "embedded_file_contents_inspected": false,
-        "attachment_inventory_scope": "name_tree_catalog_page_and_file_annotations"
+        "attachment_inventory_scope": "name_tree_catalog_page_and_file_annotations",
+        "attachment_inventory_status": "completed"
       },
       "findings": [],
       "page_coverage": [],
       "scope": "native-text",
+      "object_fields_error": null,
+      "contact_discovery_error": null,
+      "overlay_assessment_error": null,
       "reading_order": {
         "status": "not_requested",
         "sequence": null,
+        "alignment": null,
         "approval": "not_requested"
       },
       "file": "fixtures/approved.pdf",

@@ -148,3 +148,7 @@ The responsive UI includes keyboard navigation, a skip link, visible focus,
 native disclosure, labeled inputs, progress/error announcements and explicit
 new-tab link names. Human accessibility and unfamiliar-developer validation remain
 pilot tasks; automated browser checks do not establish conformance.
+
+See the [Phase 5 installation and integration handoff](docs/phase-five-integration.md)
+for activation-free Windows/Linux wheel commands, dependency inventory, recorded
+cross-platform evidence, report-reference checks and the remaining human acceptance gate.

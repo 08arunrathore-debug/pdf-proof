@@ -89,7 +89,9 @@ screen-reader agreement gate is pending; automated comparison alone does not clo
 
 Phase 5 now includes an installed local browser workflow: select PDF, choose
 modules, terms, baseline/approval and policy, run, and open/download reports.
-The [pilot runbook](docs/private-pilot.md) describes it. Fresh-wheel automation
+The [pilot runbook](docs/private-pilot.md) describes it, and the
+[Phase 5 handoff](docs/phase-five-integration.md) records installation evidence
+and dependency requirements. Fresh-wheel automation
 verifies the workflow; independent unfamiliar-developer acceptance remains a
 human gate, alongside the Phase 4 screen-reader review and Phase 6 live pilot.
 

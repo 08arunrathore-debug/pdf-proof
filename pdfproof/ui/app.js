@@ -5,8 +5,16 @@ const result = document.getElementById('scan-result');
 const progress = document.getElementById('progress');
 const button = document.getElementById('run-check');
 let session;
+async function fetchLocal(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (_) {
+    session = undefined;
+    throw new Error(`The local server is offline or the connection was interrupted. Start pdfproof-web --port ${location.port} in a terminal, keep it running, then reload this page.`);
+  }
+}
 async function connect() {
-  const response = await fetch('/api/session');
+  const response = await fetchLocal('/api/session');
   if (!response.ok) throw new Error('Unable to connect. Restart the local server and reload.');
   session = await response.json();
   document.getElementById('validator-status').textContent = session.validator
@@ -47,10 +55,13 @@ form.addEventListener('submit', async event => {
     if (baseline) payload.baseline = await readFile(baseline, 20 * 1024 * 1024, 'Baseline PDF');
     if (approval) payload.approval = await readFile(approval, 16384, 'Approval manifest');
     if (!session) await connect();
-    const response = await fetch('/api/check', {method: 'POST', headers: {'Content-Type': 'application/json',
+    const response = await fetchLocal('/api/check', {method: 'POST', headers: {'Content-Type': 'application/json',
       'X-PDFProof-Token': session.token}, body: JSON.stringify(payload)});
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'The check could not complete.');
+    if (!response.ok) {
+      if (response.status === 403) session = undefined;
+      throw new Error(data.error || 'The check could not complete.');
+    }
     const explanation = data.exit_code === 2 ? 'Required coverage is incomplete or failed. Review the report before publishing.'
       : data.exit_code === 1 ? 'The scoped check completed with a blocking finding.'
       : 'The scoped check completed. No findings meet the selected blocking threshold.';
