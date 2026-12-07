@@ -87,6 +87,12 @@ Phase 4 engineering verification and supported mappings are recorded in the
 [accessibility verification procedure](docs/phase-four-accessibility.md). The human
 screen-reader agreement gate is pending; automated comparison alone does not close it.
 
+Phase 5 now includes an installed local browser workflow: select PDF, choose
+modules, terms, baseline/approval and policy, run, and open/download reports.
+The [pilot runbook](docs/private-pilot.md) describes it. Fresh-wheel automation
+verifies the workflow; independent unfamiliar-developer acceptance remains a
+human gate, alongside the Phase 4 screen-reader review and Phase 6 live pilot.
+
 ## 6. Verification checklist
 
 - **Privacy controls:** true removal versus a drawn rectangle, searchable hidden text, a term split across text runs, repeated terms, ActualText-only leakage, a form field, and a deliberate public email address.

@@ -6,24 +6,40 @@
 <meta name="color-scheme" content="light">
 <title>PDF Proof · Document review</title>
 <link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 <aside class="sidebar" aria-label="Workspace">
   <a class="brand" href="#overview" aria-label="PDF Proof home"><span class="brand-icon" aria-hidden="true">P<span>✓</span></span> PDF Proof</a>
-  <div class="workspace"><span class="workspace-icon" aria-hidden="true">D</span><div>Demo workspace<small>Synthetic documents only</small></div></div>
-  <nav aria-label="Main navigation"><p class="nav-label">WORKSPACE</p><a class="nav-link" href="#overview"><span aria-hidden="true">▦</span> Overview</a><a class="nav-link" href="#documents"><span aria-hidden="true">▤</span> Document review <span class="count">2</span></a><a class="nav-link" href="#coverage"><span aria-hidden="true">◉</span> Coverage &amp; limits</a><a class="nav-link" href="approved.pdf" target="_blank" rel="noopener noreferrer" aria-label="Open approved baseline PDF in a new tab"><span aria-hidden="true">▱</span> Approved baseline <span class="external" aria-hidden="true">↗</span></a></nav>
-  <div class="local-card"><span class="live-dot" aria-hidden="true"></span><strong>Local by design</strong><p>This demo is served from your computer. Checks run locally and leave input PDFs unchanged.</p><span class="local-label">NO CLOUD UPLOAD</span></div>
+  <div class="workspace"><span class="workspace-icon" aria-hidden="true">D</span><div>Local workspace<small>Private document checks</small></div></div>
+  <nav aria-label="Main navigation"><a class="nav-link" href="#new-check"><span aria-hidden="true">+</span> New check</a><p class="nav-label">WORKSPACE</p><a class="nav-link" href="#overview"><span aria-hidden="true">▦</span> Overview</a><a class="nav-link" href="#documents"><span aria-hidden="true">▤</span> Document review <span class="count">2</span></a><a class="nav-link" href="#coverage"><span aria-hidden="true">◉</span> Coverage &amp; limits</a><a class="nav-link" href="approved.pdf" target="_blank" rel="noopener noreferrer" aria-label="Open approved baseline PDF in a new tab"><span aria-hidden="true">▱</span> Approved baseline <span class="external" aria-hidden="true">↗</span></a></nav>
+  <div class="local-card"><span class="live-dot" aria-hidden="true"></span><strong>Local by design</strong><p>This interface is served from your computer. Checks run locally and leave input PDFs unchanged.</p><span class="local-label">NO CLOUD UPLOAD</span></div>
   <div class="sidebar-footer">PDF Proof <span>Preview</span></div>
 </aside>
 <div class="shell">
-<header class="topbar"><div>Workspace <span aria-hidden="true">/</span> <strong>Document review</strong></div><span class="environment"><span class="live-dot" aria-hidden="true"></span> Local demo</span></header>
+<header class="topbar"><div>Workspace <span aria-hidden="true">/</span> <strong>Document review</strong></div><span class="environment"><span class="live-dot" aria-hidden="true"></span> Local workspace</span></header>
 <main id="main" tabindex="-1">
 <section id="overview" aria-labelledby="page-title">
 <div class="eyebrow">DOCUMENT ASSURANCE</div>
 <div class="page-heading"><div><h1 id="page-title">Publish with a clearer picture.</h1><p class="intro">Review privacy findings and reading-order changes before your next PDF release.</p></div><a class="button secondary" href="#how-it-works">How it works <span aria-hidden="true">↗</span></a></div>
-<div class="demo-banner"><span class="info-icon" aria-hidden="true">i</span><p><strong>A guided look at PDF Proof.</strong> Explore two synthetic exports below. These are saved results. To check your own documents, use the CLI; browser upload and live scanning are not available yet.</p></div>
+<div class="demo-banner"><span class="info-icon" aria-hidden="true">i</span><p><strong>A guided look at PDF Proof.</strong> Check your own PDF locally using the form below, or explore the two synthetic examples. Your files stay on this computer.</p></div>
 <div class="metrics" aria-label="Demo summary"><div class="metric"><span>Documents reviewed</span><strong>02</strong><small>One defective · one corrected</small></div><div class="metric"><span>Findings in defective export</span><strong>03 <span class="metric-tag">Needs review</span></strong><small>1 confirmed match · 2 review items</small></div><div class="metric"><span>Findings in corrected export</span><strong>00 <span class="metric-tag neutral">Within tested scope</span></strong><small>Coverage limitations still apply</small></div></div>
+</section>
+<section id="new-check" aria-labelledby="check-title" class="scan-panel">
+<div class="section-heading"><div><h2 id="check-title">Check your document</h2><p>Select a PDF and choose what to inspect. Maximum 20 MiB per PDF.</p></div></div>
+<form id="check-form">
+<div class="form-grid"><div><label for="candidate">PDF to check <span>(required)</span></label><input id="candidate" type="file" accept="application/pdf,.pdf" required aria-describedby="file-help"><p id="file-help" class="field-help">Read-only inspection. Image text is not OCR-scanned.</p></div>
+<fieldset><legend>Checks to run</legend><label class="check-option"><input type="checkbox" name="checks" value="privacy" checked> Privacy</label><label class="check-option"><input type="checkbox" name="checks" value="accessibility" checked> Accessibility</label></fieldset>
+<div><label for="terms">Sensitive terms <span>(optional, privacy only)</span></label><textarea id="terms" rows="3" placeholder="One value per line" autocomplete="off" spellcheck="false" aria-describedby="terms-help"></textarea><p id="terms-help" class="field-help">Values are masked in reports. Up to 1,000 terms / 1 MiB. Leave blank for pattern discovery only.</p></div>
+<div><label for="baseline">Baseline PDF <span>(optional, accessibility only)</span></label><input id="baseline" type="file" accept="application/pdf,.pdf"><p class="field-help">Without a baseline, reading-order comparison is skipped. Without an approval manifest, comparison is experimental.</p><label for="approval">Existing baseline approval manifest <span>(optional)</span></label><input id="approval" type="file" accept="application/json,.json"><p class="field-help">Use a manifest created after human review with the CLI. Uploading a baseline does not approve it.</p></div>
+<div><label for="scope">Inspection scope</label><select id="scope"><option value="full">Full supported checks (coverage remains partial)</option><option value="native-text">Known terms in native text only (privacy only)</option></select></div>
+<div><label for="fail-on">Blocking severity threshold</label><select id="fail-on"><option value="info">Info and above</option><option value="low">Low and above</option><option value="medium">Medium and above</option><option value="high" selected>High and above (default)</option><option value="critical">Critical only</option></select><p class="field-help">Applies to confirmed matches and veraPDF findings. Order and overlay review items need human decisions; incomplete coverage takes precedence.</p></div><div><label for="matching">Term matching</label><select id="matching"><option value="exact">Exact, case-sensitive</option><option value="normalized">Normalized case and whitespace</option></select></div></div>
+<p id="validator-status" class="field-help">Checking optional validator availability…</p><p class="field-help">Input copies and terms are deleted when the check finishes. Reports remain available until the server stops. Reports may contain sensitive paths; store and share them carefully.</p>
+<div class="scan-actions"><button type="submit" class="button primary" id="run-check">Run check <span aria-hidden="true">→</span></button><span id="progress" role="status" aria-live="polite"></span></div>
+<p id="scan-error" role="alert" hidden></p>
+</form>
+<section id="scan-result" aria-labelledby="result-title" tabindex="-1" hidden><h3 id="result-title">Check results</h3><p id="result-summary"></p><p id="result-coverage"></p><p id="result-error" hidden></p><div class="scan-actions"><a id="result-html" class="button primary" target="_blank" rel="noopener noreferrer">Open report in new tab</a><a id="result-json" class="button secondary" download="pdfproof-report.json">Download JSON</a><a id="download-html" class="text-link" download="pdfproof-report.html">Download HTML</a></div></section>
 </section>
 <section id="documents" aria-labelledby="documents-title">
 <div class="section-heading"><div><h2 id="documents-title">Two exports. A visible difference.</h2><p>Start with the defective file, then see what changes after correction.</p></div><span class="subtle-label">SYNTHETIC EXAMPLE</span></div>

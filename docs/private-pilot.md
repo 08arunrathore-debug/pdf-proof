@@ -78,3 +78,22 @@ pdfproof check fixtures/defective.pdf --checks privacy --scope native-text --ter
 ```
 
 The synthetic defective fixture returns 1; replace `defective.pdf` with `corrected.pdf` to get 0. Do not treat a scoped pass as proof that sensitive values have been removed from the full PDF. Reports disclose the scope and per-stage coverage.
+
+## Browser workflow
+
+The installed wheel also includes `pdfproof-web`. Start it on the reviewer's
+computer and open the printed localhost URL. In **New check**, select the PDF,
+choose modules, optionally enter sensitive terms, and select a baseline PDF plus
+an existing approval manifest. Select the scope, matching mode and blocking
+threshold, then run. Reports open in a separate tab or download as HTML/JSON.
+Without a manifest, baseline comparison remains experimental; the UI never
+implicitly approves an uploaded PDF. Configure the optional validator at launch
+with `--verapdf /path/to/verapdf`.
+
+Uploads are local temporary copies, at most 20 MiB per PDF. Originals are not
+modified. The page clears terms and file selections after a completed check;
+input copies are removed after processing. Generated reports last until shutdown.
+Stop with Ctrl+C when finished, and handle downloaded reports as private files.
+Exit 2 and partial coverage must remain visible even when no findings are listed.
+An unfamiliar developer still needs to perform the install–check–fix–rerun task
+independently; automated smoke tests do not establish that human usability gate.

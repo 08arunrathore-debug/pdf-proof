@@ -11,6 +11,7 @@ dependencies = ["pikepdf==10.18.3", "pypdfium2==5.15.2"]
 
 [project.scripts]
 pdfproof = "pdfproof.cli:main"
+pdfproof-web = "pdfproof.web:main"
 
 [project.optional-dependencies]
 test = ["pytest==9.2.0"]
@@ -20,3 +21,6 @@ include = ["spike*", "pdfproof*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+pdfproof = ["ui/*.html", "ui/*.css", "ui/*.js"]

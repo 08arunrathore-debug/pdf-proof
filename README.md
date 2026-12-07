@@ -114,13 +114,37 @@ Reading-order resolver `tag-order-v4` replaces earlier versions. After human rev
 
 For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.netlify.app/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.netlify.app/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
 
-## Local browser demo
+## Local browser interface
 
-After installing the project into your environment, run `python scripts/demo.py`
-from the repository. It generates synthetic PDFs and reports in a temporary
-folder, then prints a localhost URL using an available port. Use `--port 41309`
-to choose a port explicitly; press Ctrl+C to stop and remove the temporary files.
-The responsive frontend links the defective and corrected PDFs, HTML and JSON,
-and explains incomplete coverage. It has keyboard navigation, a skip link,
-visible focus, native expandable details and reduced-motion support. It displays
-saved synthetic results; uploading and live scanning are not implemented.
+After installation, run `pdfproof-web` (or `python -m pdfproof.web`). It prints a
+localhost URL on an available port. Open it to select a PDF, choose privacy,
+accessibility or both, optionally supply terms and a baseline/approval manifest,
+and run the checker. Open the HTML report in a new tab or download HTML/JSON.
+The interface is included in the wheel and works without the repository checkout.
+`python scripts/demo.py` remains an equivalent repository shortcut.
+
+Use `--port 41309` to choose a port explicitly. To enable pinned PDF/UA-1 machine
+validation, add `--verapdf /path/to/verapdf` (version 1.30.4). Without it, the UI
+clearly reports machine validation as unavailable. Baseline upload alone is an
+experimental comparison; it does not approve a baseline. Supply an existing v4
+approval manifest created by the CLI after human review to verify approval/hash.
+
+Each PDF is limited to 20 MiB in the browser interface. Requests run one at a time,
+with the CLI's limits and an outer 100-second timeout. Native-text scope requires
+privacy only and supplied terms; full-scope coverage still returns exit 2. The UI
+shows this separately from the finding count. Unsupported/malformed PDFs produce
+incomplete reports, not passes. Terms may cause a report to be withheld when it
+cannot be serialized safely.
+
+The server binds only to `127.0.0.1`, checks the local origin and a session token,
+and serves only UI assets, synthetic examples and generated reports. Uploaded
+filenames are ignored. Input copies and terms are held in private temporary files
+and deleted after each check. Reports remain in temporary storage until shutdown;
+restart clears them (at most 50 reports per session). Stop with Ctrl+C for cleanup;
+abrupt process termination may leave OS temporary files. No cloud upload is used.
+The scanner is not a security sandbox for hostile PDFs.
+
+The responsive UI includes keyboard navigation, a skip link, visible focus,
+native disclosure, labeled inputs, progress/error announcements and explicit
+new-tab link names. Human accessibility and unfamiliar-developer validation remain
+pilot tasks; automated browser checks do not establish conformance.

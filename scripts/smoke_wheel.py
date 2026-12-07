@@ -84,4 +84,32 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
         if 'SYNTHETIC-ID-4826' in report.read_text(encoding='utf-8') + html.read_text(encoding='utf-8'):
             raise SystemExit('Installed combined demo disclosed a supplied term')
 
+
+    # Verify packaged UI assets and real HTTP -> CLI reports outside the checkout.
+    import base64
+    from urllib.request import Request, urlopen
+    web = subprocess.Popen([str(python), '-m', 'pdfproof.web'], cwd=work,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        url = web.stdout.readline().strip().removeprefix('PDF Proof: ')
+        if not url.startswith('http://127.0.0.1:'):
+            raise SystemExit('Installed web interface did not start')
+        origin = url.rstrip('/')
+        if b'Check your document' not in urlopen(origin, timeout=10).read():
+            raise SystemExit('Installed wheel omitted UI assets')
+        session = json.load(urlopen(origin + '/api/session', timeout=10))
+        payload = json.dumps({'pdf': base64.b64encode((work / 'fixtures' / 'defective.pdf').read_bytes()).decode(),
+                              'checks': ['privacy'], 'scope': 'native-text', 'terms': 'SYNTHETIC-ID-4826'}).encode()
+        request = Request(origin + '/api/check', payload, headers={'Content-Type': 'application/json',
+                          'Origin': origin, 'X-PDFProof-Token': session['token']})
+        summary = json.load(urlopen(request, timeout=110))
+        if summary['exit_code'] != 1:
+            raise SystemExit('Installed web check did not find the seeded leak')
+        for field in ('html', 'json'):
+            if b'SYNTHETIC-ID-4826' in urlopen(origin + summary[field], timeout=10).read():
+                raise SystemExit('Installed web report disclosed a term')
+    finally:
+        web.terminate()
+        web.communicate(timeout=15)
+
 print("Fresh wheel installation and privacy and accessibility CLI checks passed")
