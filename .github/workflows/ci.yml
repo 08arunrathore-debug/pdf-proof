@@ -2,6 +2,7 @@ name: Tests and installed wheel
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -12,7 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Use the Intel pool while hosted macOS ARM runners have acquisition failures.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
     steps:
@@ -33,7 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Use the Intel pool while hosted macOS ARM runners have acquisition failures.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
