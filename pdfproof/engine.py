@@ -1,4 +1,4 @@
-"""Bounded document inventory. Analysis modules are not yet implemented."""
+"""Bounded independent PDF inspections with explicit incomplete coverage."""
 import hashlib
 import multiprocessing
 from pathlib import Path
@@ -16,11 +16,14 @@ from .locations import exact_locations, normalized_locations
 from .order import compare_order
 from .inventory import attachments
 from .overlays import observe
+from .ocr import inspect_ocr
 
 PAGE_OBJECT_MAX_DEPTH = 15
 
 
 def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, scope, output):
+    findings = []
+    fingerprint = None
     try:
         file = Path(path)
         if file.stat().st_size > max_bytes:
@@ -35,7 +38,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                     output.put({'error': 'file_size_limit'})
                     return
                 digest.update(chunk)
-        findings = []
+        fingerprint = digest.hexdigest()
         object_fields_error = None
         contact_discovery_error = None
         overlay_assessment_error = None
@@ -208,6 +211,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 order_status = 'baseline_unavailable'
             except ValueError as exc:
                 order_status = {
+                    'unsupported object reference': 'unsupported_object_reference',
+                    'unresolved widget page mapping': 'unresolved_widget_page_mapping',
+                    'repeated or direct widget reference': 'ambiguous_widget_reference',
+                    'unresolved widget field mapping': 'unresolved_widget_field_mapping',
                     'ambiguous duplicate blocks': 'ambiguous_duplicate_blocks',
                     'unsupported nested content': 'unsupported_nested_content',
                     'unsupported nested content operator': 'unsupported_nested_content',
@@ -230,10 +237,13 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
         output.put({'error': 'encrypted_or_password_required'})
     except Exception:
         # Parser exceptions may include document-derived values; never serialize them.
-        output.put({'error': 'unreadable_or_invalid_pdf'})
+        result = {'error': 'unreadable_or_invalid_pdf', 'findings': findings}
+        if fingerprint is not None:
+            result['sha256'] = fingerprint
+        output.put(result)
 
 
-def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, scope='full', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000):
+def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, scope='full', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000, ocr=None, ocr_renderer=None):
     ctx = multiprocessing.get_context('spawn')
     output = ctx.Queue(maxsize=1)
     process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, match_mode, baseline, scope, output))
@@ -290,6 +300,14 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
                                    'reason': result.get('overlay_assessment_error') or 'limited_top_level_rectangles'},
             'ocr': {'status': 'skipped', 'reason': 'ocr_disabled'},
         }
+    if ocr is not None and 'privacy' in checks and scope != 'native-text' and 'error' not in result:
+        try:
+            stage, observations = inspect_ocr(path, result['inventory']['pages'], terms, match_mode,
+                                              ocr, renderer=ocr_renderer, timeout=timeout)
+        except Exception:
+            stage, observations = {'status': 'failed', 'reason': 'ocr_output_unresolved'}, []
+        result['coverage']['privacy']['stages']['ocr'] = stage
+        result['findings'].extend(observations)
     if 'accessibility' in checks and 'error' not in result:
         status = result.get('reading_order', {}).get('status', 'not_requested')
         result['coverage']['accessibility']['stages'] = {

@@ -5,15 +5,22 @@ from .inventory import attachment_references
 
 
 def safe_xml(data):
-    """Parse a bounded UTF-8 XML stream without DTDs or entity declarations.
+    """Parse bounded XML, rejecting declarations after decoding its encoding.
 
-    NUL bytes are rejected to prevent encoded declarations from bypassing the
-    byte-level checks; UTF-16/32 streams remain unsupported and fail closed.
+    BOM-marked UTF-16/32 metadata is supported. Unmarked NUL-containing data,
+    DTDs and entities fail closed, including encoded declarations.
     """
-    if (len(data) > 8 * 1024 * 1024 or b'\x00' in data or
-            b'<!DOCTYPE' in data.upper() or b'<!ENTITY' in data.upper()):
+    if len(data) > 8 * 1024 * 1024:
         raise ValueError('unsupported XML stream')
-    return ET.fromstring(data)
+    encoding = ('utf-32' if data.startswith((b'\xff\xfe\x00\x00', b'\x00\x00\xfe\xff'))
+                else 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig')
+    try:
+        text = data.decode(encoding)
+    except UnicodeError:
+        raise ValueError('unsupported XML stream') from None
+    if '\x00' in text or '<!DOCTYPE' in text.upper() or '<!ENTITY' in text.upper():
+        raise ValueError('unsupported XML stream')
+    return ET.fromstring(text)
 
 
 def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
@@ -132,7 +139,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
     def page_annotations(page, page_number):
         for annotation in page.obj.get('/Annots', []):
             for key, source in (('/Contents', 'annotation_contents'), ('/T', 'annotation_author'),
-                                ('/Subj', 'annotation_subject'), ('/RC', 'annotation_rich_text')):
+                                ('/Subj', 'annotation_subject'), ('/NM', 'annotation_name'), ('/RC', 'annotation_rich_text')):
                 yield from isolated(annotation_field(annotation, key, source, page_number))
 
     def annotations():
@@ -222,9 +229,10 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
                     if prop is None:
                         raise ValueError('unresolved marked-content properties')
                 if isinstance(prop, pikepdf.Dictionary):
-                    value = prop.get('/ActualText')
-                    if isinstance(value, pikepdf.String):
-                        yield ('marked_content_actual_text', page_number, str(value))
+                    for key, source in (('/ActualText', 'marked_content_actual_text'), ('/Alt', 'marked_content_alt')):
+                        value = prop.get(key)
+                        if isinstance(value, pikepdf.String):
+                            yield (source, page_number, str(value))
             elif op == 'Do' and len(operands) == 1:
                 obj = xobjects.get(str(operands[0]))
                 if obj is None:
@@ -248,6 +256,22 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
         form = pdf.Root.get('/AcroForm')
         if form is not None:
             yield from walk(form.get('/Fields', []), 'form_value', ('/V', '/DV'))
+        # Some exports retain widget values outside the AcroForm field tree.
+        for page in pdf.pages:
+            for annotation in page.obj.get('/Annots', []):
+                if annotation.get('/Subtype') == pikepdf.Name.Widget:
+                    yield from isolated(walk(annotation, 'form_value', ('/V', '/DV')))
+
+    def form_metadata():
+        visited.clear()
+        form = pdf.Root.get('/AcroForm')
+        keys = ('/T', '/TU', '/TM', '/Opt')
+        if form is not None:
+            yield from walk(form.get('/Fields', []), 'form_metadata', keys)
+        for page in pdf.pages:
+            for annotation in page.obj.get('/Annots', []):
+                if annotation.get('/Subtype') == pikepdf.Name.Widget:
+                    yield from isolated(walk(annotation, 'form_metadata', keys))
 
     def structure_replacement_text():
         visited.clear()
@@ -255,9 +279,15 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
         if structure is not None:
             yield from walk(structure, 'structure_actual_text', ('/ActualText',))
 
+    def structure_alt_text():
+        visited.clear()
+        structure = pdf.Root.get('/StructTreeRoot')
+        if structure is not None:
+            yield from walk(structure, 'structure_alt_text', ('/Alt',))
+
     try:
         for family in (document_info, attachment_fields, annotations, link_uris, bookmarks,
-                       xmp, page_marked_content, form_values, structure_replacement_text):
+                       xmp, page_marked_content, form_values, form_metadata, structure_replacement_text, structure_alt_text):
             yield from isolated(family())
     except BudgetExhausted:
         on_error('object_traversal_limit')

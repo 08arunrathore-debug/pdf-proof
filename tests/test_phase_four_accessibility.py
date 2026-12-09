@@ -45,3 +45,47 @@ def test_unsupported_tag_reason_reaches_json_html_and_approval(tmp_path, content
         '--out', str(approval), '--confirm-approved',
     ], capture_output=True, check=False)
     assert result.returncode == 2 and not approval.exists()
+
+
+def test_widget_object_references_map_to_verified_page(tmp_path):
+    from spike.inspect import tagged_sequence
+    from pdfproof.order import compare_order
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page()
+    widget = pdf.make_indirect(pikepdf.Dictionary(
+        Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Widget, FT=pikepdf.Name.Tx,
+        T=pikepdf.String('synthetic-field'), V=pikepdf.String('synthetic-private-value'),
+        Rect=pikepdf.Array([20, 20, 150, 40])))
+    page.obj.Annots = pikepdf.Array([widget])
+    pdf.Root.AcroForm = pikepdf.Dictionary(Fields=pikepdf.Array([widget]))
+    objr = pikepdf.Dictionary(Type=pikepdf.Name.OBJR, Obj=widget, Pg=page.obj)
+    pdf.Root.StructTreeRoot = pikepdf.Dictionary(K=pikepdf.Array([objr]))
+    source = tmp_path / 'form.pdf'
+    pdf.save(source)
+    sequence = tagged_sequence(source)
+    assert len(sequence) == 1 and sequence[0]['page'] == 1 and sequence[0]['kind'] == 'widget'
+    changes, refs, classification, _ = compare_order(source, source, max_bytes=1000000, max_pages=10)
+    assert not changes and classification == 'unchanged'
+    assert 'widget' in refs[0]
+    assert 'synthetic-private-value' not in json.dumps(refs)
+    # A declared page must agree with the annotation's verified membership.
+    other = pdf.add_blank_page()
+    pdf.Root.StructTreeRoot.K[0].Pg = other.obj
+    pdf.save(tmp_path / 'ambiguous.pdf')
+    with pytest.raises(ValueError, match='unresolved widget page'):
+        tagged_sequence(tmp_path / 'ambiguous.pdf')
+    pdf.close()
+
+
+def test_unsupported_objr_is_not_silently_omitted(tmp_path):
+    from spike.inspect import tagged_sequence
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page()
+    annotation = pdf.make_indirect(pikepdf.Dictionary(Subtype=pikepdf.Name.Link))
+    pdf.Root.StructTreeRoot = pikepdf.Dictionary(K=pikepdf.Array([
+        pikepdf.Dictionary(Type=pikepdf.Name.OBJR, Obj=annotation, Pg=page.obj)]))
+    source = tmp_path / 'link.pdf'
+    pdf.save(source)
+    with pytest.raises(ValueError, match='unsupported object reference'):
+        tagged_sequence(source)
+    pdf.close()

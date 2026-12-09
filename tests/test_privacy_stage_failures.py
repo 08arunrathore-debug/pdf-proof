@@ -134,3 +134,25 @@ def test_failure_in_one_privacy_stage_preserves_independent_results(
     assert inspected['coverage']['privacy']['stages'][stage_name] == {
         'status': 'failed', 'reason': expected_error,
     }
+
+
+def test_native_parser_failure_retains_independent_object_matches(tmp_path, monkeypatch):
+    source = tmp_path / 'metadata.pdf'
+    pdf = pikepdf.Pdf.new()
+    pdf.add_blank_page()
+    pdf.docinfo['/Subject'] = TERM
+    pdf.save(source)
+    pdf.close()
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    def broken_document(*args, **kwargs):
+        raise ValueError(UNTRUSTED_ERROR + TERM)
+
+    monkeypatch.setattr(engine.pdfium, 'PdfDocument', broken_document)
+    output = queue.SimpleQueue()
+    engine._inventory(source, 1_000_000, 10, {'privacy'}, [TERM], 'exact', None, 'full', output)
+    result = output.get_nowait()
+    assert result['error'] == 'unreadable_or_invalid_pdf'
+    assert result['sha256'] == before
+    assert any(f['source'] == 'document_info' for f in result['findings'])
+    assert TERM not in json.dumps(result) and UNTRUSTED_ERROR not in json.dumps(result)
