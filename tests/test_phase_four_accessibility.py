@@ -89,3 +89,54 @@ def test_unsupported_objr_is_not_silently_omitted(tmp_path):
     with pytest.raises(ValueError, match='unsupported object reference'):
         tagged_sequence(source)
     pdf.close()
+
+
+@pytest.mark.parametrize('middle', [
+    b'/Span <</ActualText (replacement)>> BDC (glyphs) Tj EMC',
+    b'/Span <</ActualText (replacement)>> BDC /Span BMC [(glyphs)] TJ EMC EMC',
+    b'/Span <</ActualText (replace)>> BDC (a) Tj EMC /Span <</ActualText (ment)>> BDC (b) Tj EMC',
+])
+def test_nested_replacement_preserves_surrounding_text(tmp_path, middle):
+    from spike.inspect import tagged_sequence
+    generate(tmp_path)
+    source = tmp_path / 'replacement.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(
+            b'/P <</MCID 0>> BDC (before) Tj ' + middle + b' (after) Tj EMC')
+        # Keep a single verified structure reference for this synthetic stream.
+        pdf.Root.StructTreeRoot.K = pikepdf.Dictionary(
+            Type=pikepdf.Name.StructElem, S=pikepdf.Name.P,
+            Pg=pdf.pages[0].obj, K=0)
+        pdf.save(source)
+    sequence = tagged_sequence(source)
+    assert len(sequence) == 1
+    assert sequence[0]['text'] == 'beforereplacementafter'
+    assert sequence[0]['page'] == 1 and sequence[0]['mcid'] == 0
+
+
+def test_outer_replacement_takes_precedence(tmp_path):
+    from spike.inspect import tagged_sequence
+    generate(tmp_path)
+    source = tmp_path / 'outer.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(
+            b'/P <</MCID 0 /ActualText (outer)>> BDC '
+            b'/Span <</ActualText (inner)>> BDC (glyphs) Tj EMC EMC')
+        pdf.Root.StructTreeRoot.K = pikepdf.Dictionary(
+            Type=pikepdf.Name.StructElem, S=pikepdf.Name.P,
+            Pg=pdf.pages[0].obj, K=0)
+        pdf.save(source)
+    assert tagged_sequence(source)[0]['text'] == 'outer'
+
+
+def test_nested_replacement_external_object_remains_unresolved(tmp_path):
+    from spike.inspect import tagged_sequence
+    generate(tmp_path)
+    source = tmp_path / 'external.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        pdf.pages[0].obj.Contents = pdf.make_stream(
+            b'/P <</MCID 0>> BDC /Span <</ActualText (replacement)>> BDC '
+            b'(glyphs) Tj /Unknown Do EMC EMC')
+        pdf.save(source)
+    with pytest.raises(ValueError, match='unsupported replacement text'):
+        tagged_sequence(source)
