@@ -74,3 +74,9 @@ conformance. Repeat with a representative approved publisher export before a pil
 Record reviewer name, observed sequence, expected sequence, agreement or disagreement,
 and rationale. Add a synthetic reproduction of disagreements to the test corpus.
 No such human review has been performed by this implementation run.
+
+
+Later update: the [public corpus audit](public-corpus-audit.md) introduces
+`tag-order-v5` for verified widget OBJR references and explicit unsupported object
+reference reporting. The version-4 evidence above is historical; baseline
+approvals must be recreated after human review for version 5.

@@ -108,11 +108,37 @@ Provisioning and protecting the terms file is the CI owner's responsibility. Do 
 The `real-verapdf` CI job downloads and checksum-verifies veraPDF 1.30.4 and the public corpus pass/fail fixtures before running the real validator test on Linux, Windows and macOS. It requires Java and network access during CI setup; PDF Proof does not download the validator during a scan. See the [corpus evidence](docs/verapdf-corpus-validation.md) for provenance and local results.
 
 
-Reading-order resolver `tag-order-v4` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v4.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v4.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
+Reading-order resolver `tag-order-v5` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v5.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v5.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
 
 ## Engineering case study
 
 For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.netlify.app/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.netlify.app/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
+
+
+## Public corpus audit and optional OCR
+
+The [public corpus audit](docs/public-corpus-audit.md) describes the source-locked
+3,033 public PDFs, existing local test files, known-term versus robustness tests,
+real validator checks, and unsupported cases. Downloads and detailed reports
+stay in the ignored `tests/public-corpus/` directory.
+
+Optional local rendered-page review requires Tesseract with English language data
+and Poppler's `pdftoppm`, installed before scanning:
+
+```sh
+pdfproof check candidate.pdf --checks privacy --terms private-terms.txt --ocr /absolute/path/to/tesseract --ocr-renderer /absolute/path/to/pdftoppm --out review.json --html review.html
+```
+
+OCR findings are review items; recognition can miss or misread content. It stays
+partial, covers at most 25 pages at a maximum dimension of 2,400 pixels, and has
+its own total time budget equal to `--timeout`. Full-scope exit status remains 2.
+Use explicit executable paths on Windows, macOS or Linux; this corpus run only
+verifies real OCR execution on Linux. OCR is not part of the native-text-only gate.
+
+The current reading-order resolver verifies selected tagged widget references;
+unsupported object references and ambiguous field/page mappings are reported.
+After human re-review, recreate old baseline approvals for `tag-order-v5`.
+
 
 ## Local browser interface
 
@@ -126,7 +152,7 @@ The interface is included in the wheel and works without the repository checkout
 Use `--port 41309` to choose a port explicitly. To enable pinned PDF/UA-1 machine
 validation, add `--verapdf /path/to/verapdf` (version 1.30.4). Without it, the UI
 clearly reports machine validation as unavailable. Baseline upload alone is an
-experimental comparison; it does not approve a baseline. Supply an existing v4
+experimental comparison; it does not approve a baseline. Supply an existing v5
 approval manifest created by the CLI after human review to verify approval/hash.
 
 Each PDF is limited to 20 MiB in the browser interface. Requests run one at a time,

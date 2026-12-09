@@ -39,6 +39,8 @@ def main(argv=None):
     check.add_argument('input', type=Path)
     check.add_argument('--scope', choices=('full', 'native-text'), default='full', help='declared inspection scope')
     check.add_argument('--checks', default='privacy,accessibility')
+    check.add_argument('--ocr', type=Path, help='optional local Tesseract executable for rendered-page review')
+    check.add_argument('--ocr-renderer', type=Path, help='local pdftoppm executable (otherwise found on PATH)')
     check.add_argument('--verapdf', type=Path, help='path to veraPDF 1.30.4 executable (PDF/UA-1)')
     check.add_argument('--baseline-approval', type=Path, help='approval manifest for the baseline PDF')
     check.add_argument('--baseline', type=Path, help='reviewer-approved PDF for experimental reading-order comparison')
@@ -62,7 +64,7 @@ def main(argv=None):
         inspected = inspect_file(args.input, {'accessibility'}, baseline=args.input, timeout=args.timeout)
         if inspected.get('reading_order', {}).get('status') != 'compared' or not unchanged(args.input, inspected.get('sha256', '')):
             parser.exit(2, 'Baseline could not be inspected reliably; approval was not saved.\n')
-        manifest = {'schema_version': 1, 'resolver': 'tag-order-v4', 'sha256': inspected['sha256']}
+        manifest = {'schema_version': 1, 'resolver': 'tag-order-v5', 'sha256': inspected['sha256']}
         try:
             atomic_write(args.out, json.dumps(manifest, indent=2) + '\n')
         except OSError:
@@ -81,6 +83,10 @@ def main(argv=None):
         parser.error('no PDF files found')
     if args.scope == 'native-text' and (checks != {'privacy'} or not args.terms):
         parser.error('native-text scope requires privacy only and a terms file')
+    if args.ocr and ('privacy' not in checks or args.scope == 'native-text'):
+        parser.error('--ocr requires privacy in full scope')
+    if args.ocr_renderer and not args.ocr:
+        parser.error('--ocr-renderer requires --ocr')
     if args.baseline_approval and not args.baseline:
         parser.error('--baseline-approval requires --baseline')
     if args.verapdf and 'accessibility' not in checks:
@@ -88,7 +94,7 @@ def main(argv=None):
     if args.baseline and 'accessibility' not in checks:
         parser.error('--baseline requires the accessibility check')
     outputs = [args.out] + ([args.html] if args.html else [])
-    protected = files + ([args.terms] if args.terms else []) + ([args.baseline] if args.baseline else []) + ([args.verapdf] if args.verapdf else []) + ([args.baseline_approval] if args.baseline_approval else [])
+    protected = ([args.ocr] if args.ocr else []) + ([args.ocr_renderer] if args.ocr_renderer else []) + files + ([args.terms] if args.terms else []) + ([args.baseline] if args.baseline else []) + ([args.verapdf] if args.verapdf else []) + ([args.baseline_approval] if args.baseline_approval else [])
     if any(same_path(output, item) for output in outputs for item in protected):
         parser.error('output must not overwrite an input or terms file')
     if args.html and same_path(args.out, args.html):
@@ -116,13 +122,14 @@ def main(argv=None):
                 raise ValueError('approval too large')
             approval = json.loads(args.baseline_approval.read_text(encoding='utf-8'))
             approval_hash = approval['sha256']
-            if (approval.get('schema_version') != 1 or approval.get('resolver') != 'tag-order-v4'
+            if (approval.get('schema_version') != 1 or approval.get('resolver') != 'tag-order-v5'
                     or not isinstance(approval_hash, str) or len(approval_hash) != 64
                     or any(c not in '0123456789abcdef' for c in approval_hash)):
                 raise ValueError('invalid approval')
         except (OSError, UnicodeError, ValueError, KeyError, TypeError):
             parser.error('baseline approval is unreadable or incompatible')
-    documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, scope=args.scope, timeout=args.timeout) for p in files]
+    ocr_options = {'ocr': args.ocr, 'ocr_renderer': args.ocr_renderer} if args.ocr else {}
+    documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, scope=args.scope, timeout=args.timeout, **ocr_options) for p in files]
     if approval_hash is not None:
         for document in documents:
             order = document.get('reading_order', {})

@@ -4,3 +4,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# Downloaded third-party corpus and local audit reports
+/tests/public-corpus/

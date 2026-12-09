@@ -5,11 +5,21 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 root = Path(__file__).resolve().parent.parent
 wheels = list((root / 'dist').glob('*.whl'))
 if len(wheels) != 1:
     raise SystemExit('Expected exactly one wheel in dist/')
+# Setuptools can retain removed modules in build/ after switching branches.
+# Refuse a wheel containing stale package files before installing it.
+with zipfile.ZipFile(wheels[0]) as archive:
+    for name in archive.namelist():
+        if name.startswith(('pdfproof/', 'spike/')) and not name.endswith('/'):
+            source = root / name
+            if not source.is_file() or source.read_bytes() != archive.read(name):
+                raise SystemExit('Wheel contains stale or mismatched package files; clean build/ and rebuild')
+
 with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
     work = Path(temporary)
     env = work / 'env'

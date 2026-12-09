@@ -1,6 +1,7 @@
 """Narrow feasibility probe, not a general tagged-PDF or privacy scanner."""
 from pathlib import Path
 import hashlib
+import json
 
 import pikepdf
 import pypdfium2 as pdfium
@@ -173,6 +174,45 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                     if identity in visited:
                         raise ValueError('cyclic or repeated structure element')
                     visited.add(identity)
+                if node.get('/Type') == pikepdf.Name.OBJR:
+                    target = node.get('/Obj')
+                    if not isinstance(target, pikepdf.Dictionary) or target.get('/Subtype') != pikepdf.Name.Widget:
+                        raise ValueError('unsupported object reference')
+                    page_matches = [p for p in pdf.pages if any(
+                        isinstance(a, pikepdf.Dictionary) and a.objgen != (0, 0) and a.objgen == target.objgen
+                        for a in p.obj.get('/Annots', []))]
+                    page = node.get('/Pg', inherited_page)
+                    if len(page_matches) != 1 or (page is not None and page.objgen != page_matches[0].obj.objgen):
+                        raise ValueError('unresolved widget page mapping')
+                    page = page_matches[0].obj
+                    reference = ('widget', target.objgen)
+                    if target.objgen == (0, 0) or reference in used:
+                        raise ValueError('repeated or direct widget reference')
+                    used.add(reference)
+                    fields = {}
+                    field = target
+                    parents = set()
+                    for _ in range(max_depth):
+                        if not isinstance(field, pikepdf.Dictionary) or field.objgen in parents:
+                            raise ValueError('unresolved widget field mapping')
+                        parents.add(field.objgen)
+                        for key in ('/FT', '/T', '/TU', '/V'):
+                            value = field.get(key)
+                            if value is not None and not isinstance(value, (pikepdf.String, pikepdf.Name)):
+                                raise ValueError('unresolved widget field mapping')
+                            if key not in fields and isinstance(value, (pikepdf.String, pikepdf.Name)):
+                                fields[key] = str(value)
+                        field = field.get('/Parent')
+                        if field is None:
+                            break
+                    else:
+                        raise ValueError('unresolved widget field mapping')
+                    if '/FT' not in fields or not any(key in fields for key in ('/T', '/TU')):
+                        raise ValueError('unresolved widget field mapping')
+                    result.append({'page': pages[page.objgen], 'mcid': None, 'kind': 'widget',
+                                   'widget': list(target.objgen), 'stream': None,
+                                   'text': json.dumps(fields, sort_keys=True, ensure_ascii=False)})
+                    return
                 stream = node.get('/Stm')
                 if stream is not None and (node.get('/Type') != pikepdf.Name.MCR or not isinstance(stream, pikepdf.Stream) or stream.objgen == (0, 0)):
                     raise ValueError('unsupported content stream reference')

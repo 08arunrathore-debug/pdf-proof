@@ -9,6 +9,8 @@ from spike.inspect import tagged_sequence
 
 def block_reference(block):
     reference = {'page': block['page'], 'mcid': block['mcid']}
+    if block.get('widget') is not None:
+        reference['widget'] = block['widget']
     if block.get('stream') is not None:
         reference['stream'] = block['stream']
     return reference
@@ -37,7 +39,7 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
 
         def align(blocks):
             return [(block['kind'], block['text'], block['page'], block['mcid'],
-                     tuple(block['stream']) if block.get('stream') else None)
+                     tuple(block['stream']) if block.get('stream') else tuple(block['widget']) if block.get('widget') else None)
                     if (block['kind'], block['text']) in repeated
                     else (block['kind'], block['text']) for block in blocks]
 

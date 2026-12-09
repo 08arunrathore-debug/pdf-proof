@@ -79,6 +79,20 @@ pdfproof check fixtures/defective.pdf --checks privacy --scope native-text --ter
 
 The synthetic defective fixture returns 1; replace `defective.pdf` with `corrected.pdf` to get 0. Do not treat a scoped pass as proof that sensitive values have been removed from the full PDF. Reports disclose the scope and per-stage coverage.
 
+
+## Optional OCR and expanded public audit
+
+See the [public corpus audit](public-corpus-audit.md) for exact source revisions,
+commands, the distinction between known-term and robustness tests, and remaining
+unsupported cases. Local Tesseract/Poppler review can find possible supplied terms
+in rendered images; it remains incomplete and does not replace native inspection
+or human review. An OCR error must retain existing native findings and exit 2.
+
+The resolver now uses `tag-order-v5`. Baseline owners must re-review and regenerate
+older approvals before checking a candidate with them. Verified widget mapping
+does not establish correct keyboard tab order or screen-reader behavior.
+
+
 ## Browser workflow
 
 The installed wheel also includes `pdfproof-web`. Start it on the reviewer's

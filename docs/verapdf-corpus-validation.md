@@ -1,5 +1,9 @@
 # veraPDF corpus validation
 
+For the expanded 297-case PDF/UA-1 corpus audit and current `tag-order-v5`
+behavior, see [public corpus audit](public-corpus-audit.md). The smaller runs
+and resolver histories below retain their original scope and versions.
+
 Verified locally on Linux with veraPDF 1.30.4 (core and validation-model 1.30.4) and Java 25. The public [veraPDF corpus](https://github.com/veraPDF/veraPDF-corpus) is licensed CC BY 4.0; these files are referenced, not redistributed here. Source commit: `bb75f4f0073d9350dfd058c0162a367e6fadf25e`.
 
 | Fixture | SHA-256 | Expected and observed |
