@@ -1,0 +1,256 @@
+{
+  "implementation_commit": "cf84a3c6415113e22dfd491b40566e7bf0cf5836",
+  "environment": {
+    "python": "3.14.4",
+    "validator": "veraPDF 1.30.4",
+    "ocr": "Tesseract 5.5.0; eng; max dimension 2400; max pages 25",
+    "poppler": "26.01.0",
+    "wheel_sha256": "f2c4a5db01ede72d4c5ad2c7b7b7a479258a7b386d322d82d5571b7c21bbce0b",
+    "clean_wheel_sha256": "036685bccb49618c8f0f31035183b019e41301db99f6c7ebca9b7f0cce8625d4"
+  },
+  "regression_tests_passed": 190,
+  "public_entries": 3033,
+  "local_entries": 9,
+  "distinct_files": 2995,
+  "executions": {
+    "completed": 3042
+  },
+  "exit_codes": {
+    "2": 3042
+  },
+  "inspection_errors": {
+    "encrypted_or_password_required": 1,
+    "page_count_limit": 1
+  },
+  "reading_order": {
+    "unresolved_tag_mapping": 2459,
+    "ambiguous_replacement_text": 25,
+    "unsupported_object_reference": 66,
+    "null": 2,
+    "compared": 484,
+    "repeated_marked_content": 2,
+    "unsupported_nested_content": 4
+  },
+  "validator": {
+    "completed": 297
+  },
+  "filename_rule_expectations": {
+    "cases": 297,
+    "agree": 285,
+    "disagree": 12
+  },
+  "filename_rule_discrepancies": [
+    {
+      "source_path": "PDF_UA-1/7.1 General/7.1-t05-fail-d.pdf",
+      "expected": {
+        "rule": "veraPDF:7.1:5",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.1:6"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-a.pdf",
+      "expected": {
+        "rule": "veraPDF:7.18.7:1",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.11:1"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-b.pdf",
+      "expected": {
+        "rule": "veraPDF:7.18.7:1",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.11:1"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-c.pdf",
+      "expected": {
+        "rule": "veraPDF:7.18.7:1",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.11:1"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-d.pdf",
+      "expected": {
+        "rule": "veraPDF:7.18.7:1",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.11:1"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t03-fail-b.pdf",
+      "expected": {
+        "rule": "veraPDF:7.2:3",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.2:39"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t03-fail-c.pdf",
+      "expected": {
+        "rule": "veraPDF:7.2:3",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.2:16"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t19-fail-a.pdf",
+      "expected": {
+        "rule": "veraPDF:7.2:19",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.2:40"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t19-fail-c.pdf",
+      "expected": {
+        "rule": "veraPDF:7.2:19",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.2:40"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t27-fail-a.pdf",
+      "expected": {
+        "rule": "veraPDF:7.2:27",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.2:28"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t27-fail-b.pdf",
+      "expected": {
+        "rule": "veraPDF:7.2:27",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.2:28"
+      ]
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t41-fail-a.pdf",
+      "expected": {
+        "rule": "veraPDF:7.2:41",
+        "expected_failure": true,
+        "observed_failure": false,
+        "agrees": false
+      },
+      "actual_failed_rules": [
+        "veraPDF:7.2:42"
+      ]
+    }
+  ],
+  "ground_truth_term_presence": {
+    "cases": 60,
+    "expected_term_cases": 207,
+    "detected_term_cases": 207,
+    "cases_with_missing_terms": 0,
+    "measurement": "At least one observation of each planted term, not per-occurrence recall or safety certification"
+  },
+  "ground_truth_missing_cases": [],
+  "sources": [
+    {
+      "source": "Amsozzer1/tb3-pdf-redactor",
+      "entries": 77,
+      "executed": 77,
+      "inspection_errors": 0,
+      "self_comparison_resolved": 0
+    },
+    {
+      "source": "Existing local test PDFs",
+      "entries": 9,
+      "executed": 9,
+      "inspection_errors": 1,
+      "self_comparison_resolved": 0
+    },
+    {
+      "source": "StabRise/pdf-redaction-api",
+      "entries": 12,
+      "executed": 12,
+      "inspection_errors": 0,
+      "self_comparison_resolved": 0
+    },
+    {
+      "source": "W3C/PDF3",
+      "entries": 3,
+      "executed": 3,
+      "inspection_errors": 0,
+      "self_comparison_resolved": 2
+    },
+    {
+      "source": "freelawproject/x-ray",
+      "entries": 27,
+      "executed": 27,
+      "inspection_errors": 0,
+      "self_comparison_resolved": 1
+    },
+    {
+      "source": "pdf-association/pdf20examples",
+      "entries": 7,
+      "executed": 7,
+      "inspection_errors": 0,
+      "self_comparison_resolved": 0
+    },
+    {
+      "source": "pdf-tools/smart-redact-samples",
+      "entries": 1,
+      "executed": 1,
+      "inspection_errors": 0,
+      "self_comparison_resolved": 0
+    },
+    {
+      "source": "veraPDF/veraPDF-corpus",
+      "entries": 2906,
+      "executed": 2906,
+      "inspection_errors": 1,
+      "self_comparison_resolved": 481
+    }
+  ],
+  "wheel_package_files_identical": 21,
+  "stale_build_files_removed": 5
+}
