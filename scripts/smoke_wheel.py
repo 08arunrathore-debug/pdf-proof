@@ -36,6 +36,22 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
         if result.returncode != expected:
             raise SystemExit(f'Native-text {filename}: expected exit {expected}, got {result.returncode}')
         data = json.loads(report.read_text(encoding='utf-8'))
+        if filename == 'approved.pdf':
+            # Compare the published reference after replacing only environment-
+            # dependent identity fields. Coverage, policy and findings must agree.
+            from html import escape
+            reference = json.loads((root / 'docs' / 'sample-native-text.json').read_text(encoding='utf-8'))
+            actual = data['documents'][0]
+            expected_document = reference['documents'][0]
+            actual_html = html.read_text(encoding='utf-8')
+            for field in ('file', 'sha256'):
+                actual_html = actual_html.replace(escape(actual[field], quote=True),
+                                                  escape(expected_document[field], quote=True))
+                actual[field] = expected_document[field]
+            if data != reference:
+                raise SystemExit('Installed JSON differs from the published scoped reference')
+            if actual_html != (root / 'docs' / 'sample-native-text.html').read_text(encoding='utf-8'):
+                raise SystemExit('Installed HTML differs from the published scoped reference')
         if data['documents'][0]['coverage']['privacy']['scope'] != 'known_terms_in_native_page_text':
             raise SystemExit('Installed-wheel report omitted the declared scope')
         if 'SYNTHETIC-ID-4826' in report.read_text(encoding='utf-8') or 'SYNTHETIC-ID-4826' in html.read_text(encoding='utf-8'):
@@ -83,5 +99,33 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
             raise SystemExit('Installed combined demo failed to distinguish defective and corrected exports')
         if 'SYNTHETIC-ID-4826' in report.read_text(encoding='utf-8') + html.read_text(encoding='utf-8'):
             raise SystemExit('Installed combined demo disclosed a supplied term')
+
+
+    # Verify packaged UI assets and real HTTP -> CLI reports outside the checkout.
+    import base64
+    from urllib.request import Request, urlopen
+    web = subprocess.Popen([str(python), '-m', 'pdfproof.web'], cwd=work,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        url = web.stdout.readline().strip().removeprefix('PDF Proof: ')
+        if not url.startswith('http://127.0.0.1:'):
+            raise SystemExit('Installed web interface did not start')
+        origin = url.rstrip('/')
+        if b'Check your document' not in urlopen(origin, timeout=10).read():
+            raise SystemExit('Installed wheel omitted UI assets')
+        session = json.load(urlopen(origin + '/api/session', timeout=10))
+        payload = json.dumps({'pdf': base64.b64encode((work / 'fixtures' / 'defective.pdf').read_bytes()).decode(),
+                              'checks': ['privacy'], 'scope': 'native-text', 'terms': 'SYNTHETIC-ID-4826'}).encode()
+        request = Request(origin + '/api/check', payload, headers={'Content-Type': 'application/json',
+                          'Origin': origin, 'X-PDFProof-Token': session['token']})
+        summary = json.load(urlopen(request, timeout=110))
+        if summary['exit_code'] != 1:
+            raise SystemExit('Installed web check did not find the seeded leak')
+        for field in ('html', 'json'):
+            if b'SYNTHETIC-ID-4826' in urlopen(origin + summary[field], timeout=10).read():
+                raise SystemExit('Installed web report disclosed a term')
+    finally:
+        web.terminate()
+        web.communicate(timeout=15)
 
 print("Fresh wheel installation and privacy and accessibility CLI checks passed")
