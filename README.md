@@ -108,7 +108,7 @@ Provisioning and protecting the terms file is the CI owner's responsibility. Do 
 The `real-verapdf` CI job downloads and checksum-verifies veraPDF 1.30.4 and the public corpus pass/fail fixtures before running the real validator test on Linux, Windows and macOS. It requires Java and network access during CI setup; PDF Proof does not download the validator during a scan. See the [corpus evidence](docs/verapdf-corpus-validation.md) for provenance and local results.
 
 
-Reading-order resolver `tag-order-v5` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v5.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v5.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
+Reading-order resolver `tag-order-v6` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v6.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v6.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
 
 ## Engineering case study
 
@@ -137,7 +137,7 @@ verifies real OCR execution on Linux. OCR is not part of the native-text-only ga
 
 The current reading-order resolver verifies selected tagged widget references;
 unsupported object references and ambiguous field/page mappings are reported.
-After human re-review, recreate old baseline approvals for `tag-order-v5`.
+After human re-review, recreate old baseline approvals for `tag-order-v6`.
 
 
 ## Local browser interface

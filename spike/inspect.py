@@ -54,6 +54,7 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
             if depth > max_depth:
                 raise ValueError('form nesting limit')
             stack = []
+            replacements = []
             for operands, operator in pikepdf.parse_content_stream(stream):
                 operators += 1
                 if operators > max_operators:
@@ -61,6 +62,7 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                 op = str(operator)
                 if op in ('BDC', 'BMC'):
                     current, suppressed = stack[-1] if stack else (None, False)
+                    pending = None
                     if op == 'BDC':
                         if len(operands) != 2:
                             raise ValueError('invalid marked content')
@@ -70,7 +72,7 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                         if not isinstance(properties, pikepdf.Dictionary):
                             raise ValueError('unresolved marked-content properties')
                         replacement = properties.get('/ActualText')
-                        if replacement is not None and (not isinstance(replacement, pikepdf.String) or current is not None or '/MCID' not in properties):
+                        if replacement is not None and (not isinstance(replacement, pikepdf.String) or (current is None and '/MCID' not in properties)):
                             raise ValueError('unsupported replacement text')
                         if '/MCID' in properties:
                             if current is not None:
@@ -82,15 +84,32 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                             marked_keys.add(key)
                         if replacement is not None:
                             key = (page_id, stream_id, current)
-                            blocks[key] = str(replacement)
+                            if current is not None and '/MCID' not in properties and not suppressed:
+                                pending = {'text': str(replacement), 'shown': False, 'key': key}
+                            elif not suppressed:
+                                blocks[key] = str(replacement)
                             suppressed = True
                     stack.append((current, suppressed))
+                    replacements.append(pending)
                     if len(stack) > max_depth:
                         raise ValueError('marked content depth limit')
                 elif op == 'EMC':
                     if not stack:
                         raise ValueError('unbalanced marked content')
+                    pending = replacements.pop()
+                    if pending is not None:
+                        if not pending['shown'] or pending['key'] in images:
+                            raise ValueError('unsupported replacement text')
+                        key = pending['key']
+                        blocks[key] = blocks.get(key, '') + pending['text']
+                        marked_activity.add(key)
                     stack.pop()
+                elif op == 'Do' and any(item is not None for item in replacements):
+                    raise ValueError('unsupported replacement text')
+                elif op in ('Tj', 'TJ', "'", '"') and any(item is not None for item in replacements):
+                    for item in replacements:
+                        if item is not None:
+                            item['shown'] = True
                 elif op == 'Do' and not (stack and stack[-1][1]):
                     xobject = resources.get('/XObject', {}).get(str(operands[0])) if operands else None
                     if xobject is None:

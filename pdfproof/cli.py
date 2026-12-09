@@ -64,7 +64,7 @@ def main(argv=None):
         inspected = inspect_file(args.input, {'accessibility'}, baseline=args.input, timeout=args.timeout)
         if inspected.get('reading_order', {}).get('status') != 'compared' or not unchanged(args.input, inspected.get('sha256', '')):
             parser.exit(2, 'Baseline could not be inspected reliably; approval was not saved.\n')
-        manifest = {'schema_version': 1, 'resolver': 'tag-order-v5', 'sha256': inspected['sha256']}
+        manifest = {'schema_version': 1, 'resolver': 'tag-order-v6', 'sha256': inspected['sha256']}
         try:
             atomic_write(args.out, json.dumps(manifest, indent=2) + '\n')
         except OSError:
@@ -122,7 +122,7 @@ def main(argv=None):
                 raise ValueError('approval too large')
             approval = json.loads(args.baseline_approval.read_text(encoding='utf-8'))
             approval_hash = approval['sha256']
-            if (approval.get('schema_version') != 1 or approval.get('resolver') != 'tag-order-v5'
+            if (approval.get('schema_version') != 1 or approval.get('resolver') != 'tag-order-v6'
                     or not isinstance(approval_hash, str) or len(approval_hash) != 64
                     or any(c not in '0123456789abcdef' for c in approval_hash)):
                 raise ValueError('invalid approval')
