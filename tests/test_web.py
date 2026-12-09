@@ -147,3 +147,33 @@ def test_busy_port_has_recovery_message(monkeypatch, capsys):
         assert error.value.code == 2
     output = capsys.readouterr().err
     assert 'Try --port 0' in output and 'Traceback' not in output
+
+
+@pytest.mark.parametrize('extra', [{}, {'ocr': '/local/tesseract', 'scope': 'native-text'},
+                                  {'ocr': '/local/tesseract', 'checks': ['accessibility']}])
+def test_ocr_requires_server_configuration_and_compatible_scope(tmp_path, extra):
+    options = {k: v for k, v in extra.items() if k == 'ocr'}
+    payload = {'checks': ['privacy'], 'terms': SECRET, 'ocr': True,
+               **{k: v for k, v in extra.items() if k != 'ocr'}}
+    with pytest.raises(RequestError):
+        run_check(payload, tmp_path, **options)
+    assert not list(tmp_path.iterdir())
+
+
+def test_real_web_ocr_uses_configured_best_models(tmp_path):
+    import os
+    executable = os.environ.get('PDFPROOF_TESSERACT')
+    data = os.environ.get('PDFPROOF_OCR_DATA')
+    if not executable or not data:
+        pytest.skip('set local Tesseract and best-model directory for real web OCR')
+    generate(tmp_path)
+    output = tmp_path / 'output'
+    output.mkdir()
+    summary = run_check({'pdf': encoded(tmp_path / 'defective.pdf'), 'checks': ['privacy'],
+                          'terms': SECRET, 'scope': 'full', 'ocr': True}, output,
+                         ocr=executable, ocr_data=data)
+    assert summary['exit_code'] == 2
+    doc = json.loads((output / 'report.json').read_text())['documents'][0]
+    assert doc['coverage']['privacy']['stages']['ocr']['pages_inspected'] == 1
+    assert doc['coverage']['privacy']['stages']['ocr']['status'] == 'partial'
+    assert SECRET not in json.dumps(summary) + (output / 'report.json').read_text() + (output / 'report.html').read_text()

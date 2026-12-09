@@ -1,0 +1,191 @@
+{
+  "validator_version": "1.30.4",
+  "corpus_revision": "bb75f4f0073d9350dfd058c0162a367e6fadf25e",
+  "profile_sha256": "16b6593a5369585906a702408122a7b1bbc5956c5537479e8a82fa36a427681b",
+  "entries": [
+    {
+      "source_path": "PDF_UA-1/7.1 General/7.1-t05-fail-d.pdf",
+      "sha256": "caf5ea382ccf072cbc9e7a3a1b9eb521a028334f44f5247818cee28534f1788d",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.1%20General/7.1-t05-fail-d.pdf",
+      "filename_rule": "veraPDF:7.1:5",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.1:6",
+      "fixture_outline": [
+        "7.1-3 General",
+        "Non-standard structure elements \"Text body\" and \"Standard\" are rolemapped to each other",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-a.pdf",
+      "sha256": "7ef901e6028e24da673b310cc05dfb98e96207b6d37ffb2620e818aad49c60d7",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.18%20Annotations/7.18.7%20File%20Attachments/7.18.7-t01-fail-a.pdf",
+      "filename_rule": "veraPDF:7.18.7:1",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.11:1",
+      "fixture_outline": [
+        "7.18.7-1 File Attachments",
+        "F entry is not present",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-b.pdf",
+      "sha256": "22ce4b322bb640dcc660b7507f60f003534acdc9995b48141c36a19c90944a7d",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.18%20Annotations/7.18.7%20File%20Attachments/7.18.7-t01-fail-b.pdf",
+      "filename_rule": "veraPDF:7.18.7:1",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.11:1",
+      "fixture_outline": [
+        "7.18.7-1 File Attachments",
+        "UF entry is not present",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-c.pdf",
+      "sha256": "f136a68887576097a41875ac00947c4e61b402b756a4fc74326903a7b5ddb812",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.18%20Annotations/7.18.7%20File%20Attachments/7.18.7-t01-fail-c.pdf",
+      "filename_rule": "veraPDF:7.18.7:1",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.11:1",
+      "fixture_outline": [
+        "7.18.7-1 File Attachments",
+        "F and UF entries are present",
+        "Value of F entry is empty string",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-d.pdf",
+      "sha256": "46edbf75750542cace5280c86d67a45ed716ac2730d60a5d07572c5939aa6f54",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.18%20Annotations/7.18.7%20File%20Attachments/7.18.7-t01-fail-d.pdf",
+      "filename_rule": "veraPDF:7.18.7:1",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.11:1",
+      "fixture_outline": [
+        "7.18.7-1 File Attachments",
+        "F and UF entries are present",
+        "Value of UF entry is empty string",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t03-fail-b.pdf",
+      "sha256": "d21a032daa7fec9be659cd5274edf4d891adf43cc87167ab6069436a39ae8e29",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t03-fail-b.pdf",
+      "filename_rule": "veraPDF:7.2:3",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.2:39",
+      "fixture_outline": [
+        "7.2-1 Text",
+        "More than one Caption is present in Table",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t03-fail-c.pdf",
+      "sha256": "93b49abdd93b628682621df79402f6f76f4ce3944d79afbe4e2790d0b9ff6efc",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t03-fail-c.pdf",
+      "filename_rule": "veraPDF:7.2:3",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.2:16",
+      "fixture_outline": [
+        "7.2-1 Text",
+        "Caption is not a first or last child of Table",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t19-fail-a.pdf",
+      "sha256": "f51bda85bf1b4d0831b44da719a0b37f4b6ae54b991a1e842624509df46d5538",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t19-fail-a.pdf",
+      "filename_rule": "veraPDF:7.2:19",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.2:40",
+      "fixture_outline": [
+        "7.2-1 Text",
+        "Caption is not a first child of List",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t19-fail-c.pdf",
+      "sha256": "c5c2f2421d7f67dddc90e79d402d670e3f41cdf9b6070a96ff865e40bf25c4ea",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t19-fail-c.pdf",
+      "filename_rule": "veraPDF:7.2:19",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.2:40",
+      "fixture_outline": [
+        "7.2-1 Text",
+        "More than one Caption is present in List",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t27-fail-a.pdf",
+      "sha256": "cb3cbc9463841165b4c011738bfb023125628d5981b5726bfe1b89529810d301",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t27-fail-a.pdf",
+      "filename_rule": "veraPDF:7.2:27",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.2:28",
+      "fixture_outline": [
+        "7.2-1 Text",
+        "TOCI and TOC are immediately children of TOC",
+        "Caption is a last child of TOC",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t27-fail-b.pdf",
+      "sha256": "5cfb3e593fddd7ab34e6c6e00f5062aaaa57dc08cdd6f30e43f8e22994c9e6be",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t27-fail-b.pdf",
+      "filename_rule": "veraPDF:7.2:27",
+      "expected_failure": true,
+      "status": "reviewed_rule_identity",
+      "reviewed_rule": "veraPDF:7.2:28",
+      "fixture_outline": [
+        "7.2-1 Text",
+        "TOCI and TOC are immediately children of TOC",
+        "More than one Caption is present as a child of TOC",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture outline describes the condition tested by this rule in the pinned PDF/UA-1 profile; filename test numbering is not the current profile rule identity."
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t41-fail-a.pdf",
+      "sha256": "f2080431e5e620790cf3a4c0fcbd3c578e2df515aa217c89b16d6eb5f91b4c54",
+      "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_UA-1/7.2%20Text/7.2-t41-fail-a.pdf",
+      "filename_rule": "veraPDF:7.2:41",
+      "expected_failure": true,
+      "status": "upstream_discrepancy",
+      "reviewed_rule": null,
+      "fixture_outline": [
+        "7.2-41 Table",
+        "Attribute RowSpan with value 5 is present in Header 1",
+        "Expected result: fail"
+      ],
+      "reason": "Fixture describes an excessive RowSpan; profile rule 41 checks row spans, but the validator emits column-span rule 42. Keep unresolved; do not substitute the observed ID."
+    }
+  ]
+}

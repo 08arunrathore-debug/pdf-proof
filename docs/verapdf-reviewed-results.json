@@ -1,0 +1,218 @@
+{
+  "summary": {
+    "validator_version": "1.30.4",
+    "fixtures": 297,
+    "parser_parity": 297,
+    "filename_agreement": 285,
+    "reviewed_agreement": 296
+  },
+  "corpus_revision": "bb75f4f0073d9350dfd058c0162a367e6fadf25e",
+  "profile_sha256": "16b6593a5369585906a702408122a7b1bbc5956c5537479e8a82fa36a427681b",
+  "measurement": "Raw XML/parser agreement and source-reviewed fixture rule identities; not overall PDF/UA conformance accuracy. Filename-derived expectations retained separately.",
+  "discrepancies_reviewed": [
+    {
+      "source_path": "PDF_UA-1/7.1 General/7.1-t05-fail-d.pdf",
+      "sha256": "caf5ea382ccf072cbc9e7a3a1b9eb521a028334f44f5247818cee28534f1788d",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.1:6": 2
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.1:5",
+        "rule": "veraPDF:7.1:6",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-a.pdf",
+      "sha256": "7ef901e6028e24da673b310cc05dfb98e96207b6d37ffb2620e818aad49c60d7",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.11:1": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.18.7:1",
+        "rule": "veraPDF:7.11:1",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-b.pdf",
+      "sha256": "22ce4b322bb640dcc660b7507f60f003534acdc9995b48141c36a19c90944a7d",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.11:1": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.18.7:1",
+        "rule": "veraPDF:7.11:1",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-c.pdf",
+      "sha256": "f136a68887576097a41875ac00947c4e61b402b756a4fc74326903a7b5ddb812",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.11:1": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.18.7:1",
+        "rule": "veraPDF:7.11:1",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.18 Annotations/7.18.7 File Attachments/7.18.7-t01-fail-d.pdf",
+      "sha256": "46edbf75750542cace5280c86d67a45ed716ac2730d60a5d07572c5939aa6f54",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.11:1": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.18.7:1",
+        "rule": "veraPDF:7.11:1",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t03-fail-b.pdf",
+      "sha256": "d21a032daa7fec9be659cd5274edf4d891adf43cc87167ab6069436a39ae8e29",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.2:39": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.2:3",
+        "rule": "veraPDF:7.2:39",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t03-fail-c.pdf",
+      "sha256": "93b49abdd93b628682621df79402f6f76f4ce3944d79afbe4e2790d0b9ff6efc",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.2:16": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.2:3",
+        "rule": "veraPDF:7.2:16",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t19-fail-a.pdf",
+      "sha256": "f51bda85bf1b4d0831b44da719a0b37f4b6ae54b991a1e842624509df46d5538",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.2:40": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.2:19",
+        "rule": "veraPDF:7.2:40",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t19-fail-c.pdf",
+      "sha256": "c5c2f2421d7f67dddc90e79d402d670e3f41cdf9b6070a96ff865e40bf25c4ea",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.2:40": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.2:19",
+        "rule": "veraPDF:7.2:40",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t27-fail-a.pdf",
+      "sha256": "cb3cbc9463841165b4c011738bfb023125628d5981b5726bfe1b89529810d301",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.2:28": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.2:27",
+        "rule": "veraPDF:7.2:28",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t27-fail-b.pdf",
+      "sha256": "5cfb3e593fddd7ab34e6c6e00f5062aaaa57dc08cdd6f30e43f8e22994c9e6be",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.2:28": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.2:27",
+        "rule": "veraPDF:7.2:28",
+        "expected_failure": true,
+        "basis": "reviewed_rule_identity"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": true
+    },
+    {
+      "source_path": "PDF_UA-1/7.2 Text/7.2-t41-fail-a.pdf",
+      "sha256": "f2080431e5e620790cf3a4c0fcbd3c578e2df515aa217c89b16d6eb5f91b4c54",
+      "status": "completed",
+      "parser_parity": true,
+      "actual_rules": {
+        "veraPDF:7.2:42": 1
+      },
+      "expectation": {
+        "filename_rule": "veraPDF:7.2:41",
+        "rule": "veraPDF:7.2:41",
+        "expected_failure": true,
+        "basis": "upstream_discrepancy"
+      },
+      "filename_agrees": false,
+      "reviewed_agrees": false
+    }
+  ]
+}
