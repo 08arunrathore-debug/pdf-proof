@@ -4,6 +4,7 @@ OCR observations are review items, never proof that a PDF is safe. Poppler and
 Tesseract are explicit local executables; neither is installed automatically.
 """
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,8 +16,15 @@ MAX_PAGES = 25
 MAX_OUTPUT = 8 * 1024 * 1024
 
 
-def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeout=30):
+def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeout=30,
+                languages='eng', data_dir=None):
     findings = []
+    if not re.fullmatch(r'[a-zA-Z0-9_]+(?:\+[a-zA-Z0-9_]+)*', languages):
+        return {'status': 'failed', 'reason': 'ocr_invalid_languages'}, findings
+    if data_dir is not None:
+        data_dir = Path(data_dir).resolve()
+        if not all((data_dir / (lang + '.traineddata')).is_file() for lang in languages.split('+')):
+            return {'status': 'failed', 'reason': 'ocr_language_data_unavailable'}, findings
     renderer = renderer or shutil.which('pdftoppm')
     if not renderer:
         return {'status': 'failed', 'reason': 'ocr_renderer_unavailable'}, findings
@@ -46,8 +54,11 @@ def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeo
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired('ocr', timeout)
                 with output.open('wb') as stream:
+                    command = [str(executable), str(image), 'stdout', '-l', languages, '--oem', '1']
+                    if data_dir is not None:
+                        command += ['--tessdata-dir', str(data_dir)]
                     recognized = subprocess.run(
-                        [str(executable), str(image), 'stdout', '-l', 'eng'],
+                        command,
                         stdout=stream, stderr=subprocess.DEVNULL, timeout=remaining, check=False)
                 if recognized.returncode or output.stat().st_size > MAX_OUTPUT:
                     stage.update(status='failed', reason='ocr_execution_failed')

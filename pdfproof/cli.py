@@ -41,6 +41,8 @@ def main(argv=None):
     check.add_argument('--checks', default='privacy,accessibility')
     check.add_argument('--ocr', type=Path, help='optional local Tesseract executable for rendered-page review')
     check.add_argument('--ocr-renderer', type=Path, help='local pdftoppm executable (otherwise found on PATH)')
+    check.add_argument('--ocr-languages', default='eng', help='local Tesseract languages, e.g. eng+hin')
+    check.add_argument('--ocr-data', type=Path, help='local tessdata directory; supports tessdata_best models')
     check.add_argument('--verapdf', type=Path, help='path to veraPDF 1.30.4 executable (PDF/UA-1)')
     check.add_argument('--baseline-approval', type=Path, help='approval manifest for the baseline PDF')
     check.add_argument('--baseline', type=Path, help='reviewer-approved PDF for experimental reading-order comparison')
@@ -87,6 +89,8 @@ def main(argv=None):
         parser.error('--ocr requires privacy in full scope')
     if args.ocr_renderer and not args.ocr:
         parser.error('--ocr-renderer requires --ocr')
+    if (args.ocr_data or args.ocr_languages != 'eng') and not args.ocr:
+        parser.error('--ocr-data and --ocr-languages require --ocr')
     if args.baseline_approval and not args.baseline:
         parser.error('--baseline-approval requires --baseline')
     if args.verapdf and 'accessibility' not in checks:
@@ -95,6 +99,10 @@ def main(argv=None):
         parser.error('--baseline requires the accessibility check')
     outputs = [args.out] + ([args.html] if args.html else [])
     protected = ([args.ocr] if args.ocr else []) + ([args.ocr_renderer] if args.ocr_renderer else []) + files + ([args.terms] if args.terms else []) + ([args.baseline] if args.baseline else []) + ([args.verapdf] if args.verapdf else []) + ([args.baseline_approval] if args.baseline_approval else [])
+    if args.ocr_data:
+        protected += list(args.ocr_data.glob('*.traineddata'))
+        if any(output.resolve().is_relative_to(args.ocr_data.resolve()) for output in outputs):
+            parser.error('outputs must be outside the OCR model directory')
     if any(same_path(output, item) for output in outputs for item in protected):
         parser.error('output must not overwrite an input or terms file')
     if args.html and same_path(args.out, args.html):
@@ -128,7 +136,8 @@ def main(argv=None):
                 raise ValueError('invalid approval')
         except (OSError, UnicodeError, ValueError, KeyError, TypeError):
             parser.error('baseline approval is unreadable or incompatible')
-    ocr_options = {'ocr': args.ocr, 'ocr_renderer': args.ocr_renderer} if args.ocr else {}
+    ocr_options = {'ocr': args.ocr, 'ocr_renderer': args.ocr_renderer,
+                   'ocr_languages': args.ocr_languages, 'ocr_data': args.ocr_data} if args.ocr else {}
     documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, scope=args.scope, timeout=args.timeout, **ocr_options) for p in files]
     if approval_hash is not None:
         for document in documents:

@@ -31,7 +31,8 @@ def decode_file(value, limit, label):
     return data
 
 
-def run_check(payload, output, *, validator=None):
+def run_check(payload, output, *, validator=None, ocr=None, ocr_renderer=None,
+              ocr_data=None, ocr_languages='eng'):
     """Use fixed private filenames; never accept a client filesystem path."""
     checks = payload.get('checks')
     if not isinstance(checks, list) or not checks or any(x not in ('privacy', 'accessibility') for x in checks):
@@ -49,6 +50,10 @@ def run_check(payload, output, *, validator=None):
         raise RequestError('Terms require the privacy check.')
     if scope == 'native-text' and (set(checks) != {'privacy'} or not terms.strip()):
         raise RequestError('Native-text scope requires privacy only and supplied terms.')
+    if payload.get('ocr') not in (None, False, True):
+        raise RequestError('Invalid OCR selection.')
+    if payload.get('ocr') and (not ocr or 'privacy' not in checks or scope != 'full' or not terms.strip()):
+        raise RequestError('OCR requires a configured local engine, full privacy scope, and supplied terms.')
     if payload.get('baseline') and 'accessibility' not in checks:
         raise RequestError('A baseline requires the accessibility check.')
     if payload.get('approval') and not payload.get('baseline'):
@@ -74,6 +79,12 @@ def run_check(payload, output, *, validator=None):
                 command += [flag, str(path)]
         if validator and 'accessibility' in checks:
             command += ['--verapdf', str(validator)]
+        if payload.get('ocr'):
+            command += ['--ocr', str(ocr), '--ocr-languages', ocr_languages]
+            if ocr_data:
+                command += ['--ocr-data', str(ocr_data)]
+            if ocr_renderer:
+                command += ['--ocr-renderer', str(ocr_renderer)]
         try:
             result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     timeout=100, check=False)
@@ -93,11 +104,14 @@ def run_check(payload, output, *, validator=None):
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = False  # Finish cleanup before removing the temporary workspace.
 
-    def __init__(self, address, frontend, reports, *, validator=None):
+    def __init__(self, address, frontend, reports, *, validator=None, ocr=None,
+                 ocr_renderer=None, ocr_data=None, ocr_languages='eng'):
         if address[0] != '127.0.0.1':
             raise ValueError('The UI must bind to loopback')
         self.frontend, self.reports = Path(frontend), Path(reports)
         self.validator = validator
+        self.ocr_options = dict(ocr=ocr, ocr_renderer=ocr_renderer,
+                                ocr_data=ocr_data, ocr_languages=ocr_languages)
         self.token = secrets.token_urlsafe(32)
         self.scan_lock = threading.Lock()
         super().__init__(address, Handler)
@@ -139,7 +153,8 @@ class Handler(BaseHTTPRequestHandler):
                   '/styles.css': ('styles.css', 'text/css; charset=utf-8'),
                   '/app.js': ('app.js', 'text/javascript; charset=utf-8')}
         if path == '/api/session':
-            self.reply(200, {'token': self.server.token, 'validator': bool(self.server.validator)})
+            self.reply(200, {'token': self.server.token, 'validator': bool(self.server.validator),
+                             'ocr': bool(self.server.ocr_options['ocr'])})
         elif path in assets:
             name, kind = assets[path]
             self.reply(200, (self.server.frontend / name).read_bytes(), kind)
@@ -192,7 +207,8 @@ class Handler(BaseHTTPRequestHandler):
             output = self.server.reports / identity
             output.mkdir(mode=0o700)
             try:
-                summary = run_check(payload, output, validator=self.server.validator)
+                summary = run_check(payload, output, validator=self.server.validator,
+                                    **self.server.ocr_options)
             except Exception:
                 import shutil
                 shutil.rmtree(output)
@@ -238,9 +254,15 @@ def main():
     parser = argparse.ArgumentParser(description='Run the local PDF Proof web interface')
     parser.add_argument('--port', type=int, default=0)
     parser.add_argument('--verapdf', type=Path, help='Optional pinned veraPDF 1.30.4 launcher')
+    parser.add_argument('--ocr', type=Path, help='Optional local Tesseract executable')
+    parser.add_argument('--ocr-renderer', type=Path)
+    parser.add_argument('--ocr-data', type=Path, help='Local tessdata_best directory')
+    parser.add_argument('--ocr-languages', default='eng')
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error('--port must be between 0 and 65535')
+    if (args.ocr_data or args.ocr_renderer or args.ocr_languages != 'eng') and not args.ocr:
+        parser.error('OCR options require --ocr')
     frontend = Path(__file__).resolve().parent / 'ui'
     with tempfile.TemporaryDirectory(prefix='pdfproof-reports-') as temporary:
         work = Path(temporary)
@@ -249,7 +271,9 @@ def main():
         reports = work / 'reports'
         reports.mkdir()
         try:
-            server = LocalServer(('127.0.0.1', args.port), assets, reports, validator=args.verapdf)
+            server = LocalServer(('127.0.0.1', args.port), assets, reports, validator=args.verapdf,
+                                 ocr=args.ocr, ocr_renderer=args.ocr_renderer,
+                                 ocr_data=args.ocr_data, ocr_languages=args.ocr_languages)
         except OSError:
             parser.exit(2, 'Unable to start the local server. The selected port may already be in use. Try --port 0.\n')
         with server:

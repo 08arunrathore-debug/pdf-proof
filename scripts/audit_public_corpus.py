@@ -36,6 +36,9 @@ def audit(row, args):
         command += ['--verapdf', str(args.validator.resolve())]
     if args.ocr and row['repo'] != 'veraPDF/veraPDF-corpus' and row.get('terms_file'):
         command += ['--ocr', str(args.ocr.resolve())]
+        if getattr(args, 'ocr_data', None):
+            command += ['--ocr-data', str(args.ocr_data.resolve())]
+        command += ['--ocr-languages', getattr(args, 'ocr_languages', 'eng')]
     started = time.monotonic()
     try:
         process = subprocess.run(command, capture_output=True, timeout=110, check=False)
@@ -157,6 +160,8 @@ def main():
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--validator', type=Path)
     parser.add_argument('--ocr', type=Path)
+    parser.add_argument('--ocr-data', type=Path)
+    parser.add_argument('--ocr-languages', default='eng')
     parser.add_argument('--workers', type=int, default=4, choices=range(1, 9))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

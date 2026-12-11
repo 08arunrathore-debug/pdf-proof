@@ -50,3 +50,45 @@ def test_public_lock_contains_provenance_without_machine_paths():
         assert row['url'].startswith('https://')
         assert len(row['sha256']) == 64
         assert 'local_path' not in row and 'terms_file' not in row and 'ground_truth_file' not in row
+
+
+def test_reviewed_validator_expectations_are_hash_and_version_bound():
+    from pathlib import Path
+    import pytest
+    from scripts.verify_verapdf_corpus import expectation
+    lock = json.loads(Path('tests/corpus/verapdf-ua1-expectations.json').read_text())
+    for entry in lock['entries']:
+        row = dict(entry, revision=lock['corpus_revision'])
+        result = expectation(row, lock)
+        assert result['filename_rule'] == entry['filename_rule']
+        if entry['reviewed_rule'] is None:
+            assert result['rule'] == result['filename_rule']
+            assert result['basis'] == 'upstream_discrepancy'
+        else:
+            assert result['rule'] == entry['reviewed_rule']
+        with pytest.raises(ValueError, match='pinned'):
+            expectation(dict(row, sha256='0' * 64), lock)
+        with pytest.raises(ValueError, match='pinned'):
+            expectation(row, dict(lock, validator_version='other'))
+
+
+def test_validator_parity_does_not_turn_another_failure_into_expected_rule(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from scripts.verify_verapdf_corpus import verify
+    source = tmp_path / 'fixture.pdf'
+    source.write_bytes(b'synthetic fixture')
+    row = {'source_path': 'PDF_UA-1/7.2 Text/7.2-t41-fail-a.pdf',
+           'local_path': str(source), 'sha256': hashlib.sha256(source.read_bytes()).hexdigest()}
+    xml = b'''<report><buildInformation><releaseDetails id="core" version="1.30.4"/>
+    <releaseDetails id="validation-model" version="1.30.4"/></buildInformation>
+    <jobs><job><validationReport jobEndStatus="normal" profileName="PDF/UA-1 validation profile"
+    isCompliant="false"><details><rule specification="ISO 14289-1:2014" clause="7.2"
+    testNumber="42" status="failed" failedChecks="1"/></details></validationReport></job></jobs></report>'''
+    def run(*args, **kwargs):
+        kwargs['stdout'].write(xml)
+        return SimpleNamespace(returncode=1)
+    monkeypatch.setattr('scripts.verify_verapdf_corpus.subprocess.run', run)
+    result = verify(row, 'validator', {'entries': []})
+    assert result['parser_parity'] is True
+    assert result['actual_rules'] == {'veraPDF:7.2:42': 1}
+    assert result['reviewed_agrees'] is False and result['filename_agrees'] is False

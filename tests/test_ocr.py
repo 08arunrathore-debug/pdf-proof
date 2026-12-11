@@ -132,6 +132,8 @@ def test_real_ocr_on_synthetic_image_only_pdf(tmp_path):
     output, report = tmp_path / 'report.json', tmp_path / 'report.html'
     result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(source),
         '--checks', 'privacy', '--terms', str(terms), '--ocr', executable,
+        '--ocr-languages', os.environ.get('PDFPROOF_OCR_LANGUAGES', 'eng'),
+        *(['--ocr-data', os.environ['PDFPROOF_OCR_DATA']] if os.environ.get('PDFPROOF_OCR_DATA') else []),
         '--out', str(output), '--html', str(report)], capture_output=True)
     assert result.returncode == 2
     doc = json.loads(output.read_text())['documents'][0]
@@ -141,3 +143,56 @@ def test_real_ocr_on_synthetic_image_only_pdf(tmp_path):
     assert secret not in output.read_text() + report.read_text()
     assert secret.encode() not in result.stdout + result.stderr
     assert hashlib.sha256(source.read_bytes()).hexdigest() == before
+
+
+def test_best_models_and_multiple_languages_are_local_arguments(tmp_path, monkeypatch):
+    data = tmp_path / 'private model directory'
+    data.mkdir()
+    for lang in ('eng', 'hin'):
+        (data / (lang + '.traineddata')).write_bytes(b'mocked model')
+    calls = []
+    def run(command, **kwargs):
+        calls.append(command)
+        if command[0] == 'renderer':
+            Path(command[-1] + '.pgm').write_bytes(b'image')
+        else:
+            kwargs['stdout'].write(b'SYNTHETIC-SECRET')
+        return subprocess.CompletedProcess(command, 0)
+    monkeypatch.setattr('pdfproof.ocr.subprocess.run', run)
+    stage, findings = inspect_ocr(tmp_path / 'input.pdf', 1, ['SYNTHETIC-SECRET'],
+        'exact', 'tesseract', renderer='renderer', languages='eng+hin', data_dir=data)
+    assert stage['status'] == 'partial' and findings[0]['term_index'] == 1
+    assert calls[1][-6:] == ['-l', 'eng+hin', '--oem', '1', '--tessdata-dir', str(data)]
+    assert str(data) not in json.dumps([stage, findings])
+
+
+@pytest.mark.parametrize('languages,reason', [
+    ('eng', 'ocr_language_data_unavailable'),
+    ('../eng', 'ocr_invalid_languages'),
+    ('eng+--bad', 'ocr_invalid_languages'),
+])
+def test_ocr_model_setup_failures_do_not_run_subprocess(tmp_path, monkeypatch, languages, reason):
+    def forbidden(*args, **kwargs):
+        raise AssertionError('must fail before rendering')
+    monkeypatch.setattr('pdfproof.ocr.subprocess.run', forbidden)
+    stage, findings = inspect_ocr(tmp_path / 'input.pdf', 1, ['secret'], 'exact',
+        'tesseract', renderer='renderer', languages=languages, data_dir=tmp_path)
+    assert not findings and stage == {'status': 'failed', 'reason': reason}
+
+
+def test_model_setup_preserves_existing_file_and_rejects_bad_download(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    from scripts.prepare_ocr import provision
+    model = {'language': 'eng', 'url': 'https://example.invalid/model',
+             'sha256': hashlib.sha256(b'correct').hexdigest(), 'bytes': 7}
+    target = tmp_path / 'eng.traineddata'
+    target.write_bytes(b'existing')
+    with pytest.raises(ValueError, match='Existing model'):
+        provision(model, tmp_path)
+    assert target.read_bytes() == b'existing'
+    target.unlink()
+    monkeypatch.setattr('urllib.request.urlopen', lambda *a, **kw: io.BytesIO(b'bad'))
+    with pytest.raises(ValueError, match='integrity'):
+        provision(model, tmp_path)
+    assert not target.exists()

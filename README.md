@@ -183,3 +183,10 @@ For repeatable synthetic timing, per-rule labels, dependency-notice evidence and
 blank human acceptance forms, see the [hardening evidence](docs/hardening-evidence.md)
 and [pilot acceptance record](docs/pilot-acceptance.md). These do not claim a
 completed customer pilot or authorize a release.
+
+### Accuracy-oriented local OCR
+
+Use `--ocr-data /path/to/tessdata_best --ocr-languages eng+hin` with the local
+Tesseract executable. Explicit model setup, Windows/macOS/Linux installation,
+browser configuration, and the reviewed PDF/UA rule discrepancies are documented
+in [the validator and OCR review](docs/validator-and-ocr-review.md).

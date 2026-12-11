@@ -17,6 +17,10 @@ async function connect() {
   const response = await fetchLocal('/api/session');
   if (!response.ok) throw new Error('Unable to connect. Restart the local server and reload.');
   session = await response.json();
+  document.getElementById('ocr').disabled = !session.ocr;
+  document.getElementById('ocr-status').textContent = session.ocr
+    ? 'Local OCR configured. Requires full privacy checks and sensitive terms. Recognition can miss or misread text; coverage remains partial.'
+    : 'Local OCR is not configured. Restart pdfproof-web with --ocr and --ocr-data to enable it.';
   document.getElementById('validator-status').textContent = session.validator
     ? 'veraPDF configured: PDF/UA-1 machine validation will run for accessibility checks.'
     : 'veraPDF is not configured: machine validation will be skipped. Restart with --verapdf to enable it.';
@@ -50,7 +54,10 @@ form.addEventListener('submit', async event => {
     if (approval && !baseline) throw new Error('Select the baseline PDF for this approval manifest.');
     if (scope === 'native-text' && (checks.length !== 1 || checks[0] !== 'privacy' || !terms.trim()))
       throw new Error('Native-text scope requires privacy only and sensitive terms.');
-    const payload = {checks, terms, scope, fail_on: document.getElementById('fail-on').value, match: document.getElementById('matching').value,
+    const ocr = document.getElementById('ocr').checked;
+    if (ocr && (scope !== 'full' || !checks.includes('privacy') || !terms.trim()))
+      throw new Error('OCR requires full privacy checks and sensitive terms.');
+    const payload = {checks, terms, scope, ocr, fail_on: document.getElementById('fail-on').value, match: document.getElementById('matching').value,
       pdf: await readFile(document.getElementById('candidate').files[0], 20 * 1024 * 1024, 'PDF')};
     if (baseline) payload.baseline = await readFile(baseline, 20 * 1024 * 1024, 'Baseline PDF');
     if (approval) payload.approval = await readFile(approval, 16384, 'Approval manifest');
