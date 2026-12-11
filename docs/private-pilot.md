@@ -121,9 +121,9 @@ from human and customer metrics.
 
 Resolver `tag-order-v7` supports text-bearing `/ActualText` spans nested inside
 a single MCID, preserving surrounding text and suppressing replaced glyphs.
-Empty replacement spans and nested external objects remain unresolved. Locations
+Whitespace replacement spans and selected image/Form content are supported; ambiguous multi-anchor replacements remain unresolved. Locations
 are page/MCID references, not inferred visible rectangles. Re-review approved
-baselines and regenerate their approval manifests; v5 approvals are rejected.
+baselines and regenerate their approval manifests; older resolver approvals are rejected.
 
 The pinned W3C PDF3 files in the public corpus were checked again: Word resolves
 19 blocks, OpenOffice resolves 62 blocks (previously unsupported), and the form
@@ -133,8 +133,9 @@ of screen-reader correctness or general PDF/UA conformance.
 
 ## Current pilot verification extension
 
-The resolver is `tag-order-v7`: supported URI link annotation references are now
-page-verified. After human review, regenerate older baseline approvals with
+The resolver is `tag-order-v7`: supported URI/named GoTo link annotation references are
+page-verified. Selected parent-MCID forms, replacement wrappers, artifacts and
+text/image/vector blocks map the observed licensed reference examples. After human review, regenerate older baseline approvals with
 `pdfproof approve-baseline approved.pdf --out approved-v7.json --confirm-approved`.
 OCR now defaults to the isolated bundled PDFium renderer; `--ocr-renderer` remains
 an optional Poppler override. English and Hindi best models can be provisioned

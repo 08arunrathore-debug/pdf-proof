@@ -79,12 +79,36 @@ paths and transformed forms at all four rotations. Counts are fixture-scoped.
   [reference source lock](../tests/corpus/pdfua-reference-sources.json). The mirror
   is pinned to commit `5edbbfec7f6d6ec5561bcf929683945e54279032` and credits
   the PDF Association under CC BY 4.0. No mirror implementation code was imported.
+- [Detailed reference outcomes](verification/pilot-reference-results.json) retain
+  the observed coverage reasons and findings without document text.
 - Full-scope reports deliberately remain incomplete (exit 2): native/object
   traversal limits, optional OCR and human review still apply. A successful
   reference comparison does not make every module complete.
 
-The comprehensive 3,042-document rerun and timing evidence are recorded separately
-when complete. Their execution rate is not detection accuracy.
+The [synthetic timing result](verification/pilot-v7-synthetic-benchmark.json)
+records 24 installed-environment CLI processes over four generated one-page
+fixtures and two scopes. Labeled counts, policy exits and unchanged-input checks
+passed. Median times ranged from 1.18 to 2.99 seconds on shared hardware while the
+corpus audit ran; these are not production latency targets.
+
+The comprehensive 3,042-document rerun is reported in the PR and local audit
+reports when complete. Its execution rate is not detection accuracy.
+
+## F01–F10 pilot status
+
+| Requirement | Verified pilot behavior | Remaining scope |
+| --- | --- | --- |
+| F01 | Read-only single/batch scans, hash checks, malformed-file continuation | Bounded input/worker limits |
+| F02 | Exact/normalized native and selected object-field matches, masked evidence, verified locations | Other representations, unlocatable text; OCR review can miss content |
+| F03 | Bounded rendered glyph suppression under later opaque paths | Review only; images, patterns and arbitrary blend effects |
+| F04 | Native-text email/phone discovery with repeated-value groups | Heuristic international formats; no whole-document precision claim |
+| F05 | Selected attachment/link/bookmark references and image/native-text inventory | Payloads/prior revisions excluded; image presence is not scan certainty |
+| F06 | Pinned real veraPDF rules, failures distinct from runner errors | One upstream fixture expectation unresolved; human checks excluded |
+| F07 | Verified reference-pattern mapping, swapped-order regression, approved/hash-bound baselines | Ambiguous tags/anchors explicit; human spoken-order review pending |
+| F08 | Observed stage reasons and declared workflow coverage | Full-scope checks remain incomplete |
+| F09 | Offline masked JSON/HTML with navigation | Other private path information may remain |
+| F10 | Independent modules, thresholds, 0/1/2 gates for native-text and machine-only scope | No general PDF safety or conformance gate |
+
 
 ## External and human gates
 

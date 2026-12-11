@@ -1,0 +1,616 @@
+{
+  "scope": "Nine mirrored PDF/UA reference examples plus Matterhorn Protocol; self-comparison is mapping evidence, not spoken-order validation.",
+  "runtime_source_commit": "c995b23a9696e66d3b06b25bed019c91cc92d66c",
+  "wheel_sha256": "1919e6b5c6afaac81e1c58a1ac416ad153c819c8ed7c9ddcae64bb3296d4092b",
+  "validator_version": "1.30.4",
+  "resolver": "tag-order-v7",
+  "source_lock": "tests/corpus/pdfua-reference-sources.json",
+  "results": [
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/Matterhorn-Protocol-1-1.pdf",
+      "sha256": "225e5ccbd54a2935276a44e8ca1ad5f7f8233bc30e76bf85fa9ea17829c4942f",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "PRIV-CONTACT-001": 1,
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "failed",
+              "reason": "object_traversal_limit"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-01_Magazine-danish.pdf",
+      "sha256": "aef89af13c9c94fc4f4e1a8c5872450cc4c8fff7de544d8ada6a0912425aa434",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "PRIV-CONTACT-001": 4,
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "failed",
+              "reason": "object_traversal_limit"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-02_Invoice.pdf",
+      "sha256": "fbae08464f192f532205833215505b78266e86df6283d9b0c439cb06927ce0b9",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "PRIV-CONTACT-001": 1,
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "partial",
+              "reason": "unsupported_fields_remain"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-03_AcademicAbstract.pdf",
+      "sha256": "e61257d371261867926eb006f8895569a95fcfbcb93fca3be04b8b9187cb93a0",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "PRIV-CONTACT-001": 4,
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "completed",
+              "reason": "native_text_extracted"
+            },
+            "object_fields": {
+              "status": "partial",
+              "reason": "unsupported_fields_remain"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-04_Presentation.pdf",
+      "sha256": "90acb829ca8bfa037796592539d15010e9099d1cd2622aac1fce7d9fd3ae7575",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "PRIV-CONTACT-001": 1,
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "partial",
+              "reason": "unsupported_fields_remain"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-05_BookChapter-german.pdf",
+      "sha256": "fc525b8899da31779b6143c16053779cd560d4417018a901472de33c71252352",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "failed",
+              "reason": "object_traversal_limit"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-06_Brochure.pdf",
+      "sha256": "aefd5ab48a908b9996ffadcb14d8ff31a2c653657cbe011a46f4cf61396a589e",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "PRIV-CONTACT-001": 1,
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "partial",
+              "reason": "unsupported_fields_remain"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-08_BookChapter.pdf",
+      "sha256": "2b958600daec79373736f413f2712fcd9c604de2c352cbc1ec9d67cc5d7932f1",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "failed",
+              "reason": "object_traversal_limit"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-09_Scanned.pdf",
+      "sha256": "bb46d5c723fe1427dd1bf92ccd8653f9a5cef4054f7d878168b99477fa3792ae",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "partial",
+              "reason": "unsupported_page_content"
+            },
+            "object_fields": {
+              "status": "failed",
+              "reason": "object_traversal_limit"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "source_path": "tests/fixtures/pdfua-reference-suite/PDFUA-Ref-2-10_Form.pdf",
+      "sha256": "06d5cacd7c5ba9573a57c6d99d3f357ee14a24cff0c138036840fc44c6311806",
+      "execution": "completed",
+      "exit_code": 2,
+      "reading_order": "compared",
+      "validator": {
+        "status": "completed",
+        "reason": "machine_validation_completed"
+      },
+      "finding_counts": {
+        "A11Y-ORDER-002": 1
+      },
+      "coverage": {
+        "privacy": {
+          "status": "partial",
+          "reason": "inspection_incomplete",
+          "stages": {
+            "native_text": {
+              "status": "completed",
+              "reason": "native_text_extracted"
+            },
+            "object_fields": {
+              "status": "partial",
+              "reason": "unsupported_fields_remain"
+            },
+            "contact_discovery": {
+              "status": "partial",
+              "reason": "native_text_patterns_only"
+            },
+            "overlay_assessment": {
+              "status": "partial",
+              "reason": "bounded_rendered_path_observations"
+            },
+            "ocr": {
+              "status": "skipped",
+              "reason": "ocr_disabled"
+            }
+          }
+        },
+        "accessibility": {
+          "status": "partial",
+          "reason": "validation_and_reading_order_incomplete",
+          "stages": {
+            "catalog_presence": {
+              "status": "completed",
+              "reason": "presence_checked"
+            },
+            "reading_order": {
+              "status": "partial",
+              "reason": "limited_tag_mapping"
+            },
+            "verapdf": {
+              "status": "completed",
+              "reason": "machine_validation_completed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
