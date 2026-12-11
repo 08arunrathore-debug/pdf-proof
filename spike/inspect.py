@@ -34,7 +34,7 @@ def locate_term(path: Path, term: str) -> list[dict]:
     return results
 
 
-def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, max_operators: int = 100000, max_image_bytes: int = 8 * 1024 * 1024) -> list[dict]:
+def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, max_operators: int = 1000000, max_image_bytes: int = 8 * 1024 * 1024) -> list[dict]:
     """Resolve nested structure elements with direct page MCIDs and simple text.
 
     Explicit MCR references to uniquely invoked form streams are supported.
@@ -43,13 +43,29 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
     """
     with pikepdf.open(path) as pdf:
         pages = {page.obj.objgen: i + 1 for i, page in enumerate(pdf.pages)}
+        root = pdf.Root.get('/StructTreeRoot')
+        if root is None:
+            raise ValueError('missing structure tree')
         blocks = {}
         images = {}
+        pieces = {}
+        graphics = {}
+        graphic_hashes = {}
+        paint_ops = {'f', 'F', 'f*', 'S', 's', 'B', 'B*', 'b', 'b*', 'sh'}
+
+        def append_text(key, value):
+            marked_activity.add(key)
+            blocks[key] = blocks.get(key, '') + value
+            sequence = pieces.setdefault(key, [])
+            if sequence and sequence[-1][0] == 'text':
+                sequence[-1][1] += value
+            else:
+                sequence.append(['text', value])
         marked_keys = set()
         marked_activity = set()
         nodes = 0
         operators = 0
-        def parse_stream(stream, resources, page_id, stream_id, ancestors, depth=0):
+        def parse_stream(stream, resources, page_id, stream_id, ancestors, depth=0, inherited_mcid=None):
             nonlocal operators
             if depth > max_depth:
                 raise ValueError('form nesting limit')
@@ -60,8 +76,11 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                 if operators > max_operators:
                     raise ValueError('content limit')
                 op = str(operator)
+                frame = stack[-1] if stack else (inherited_mcid, False, False)
                 if op in ('BDC', 'BMC'):
-                    current, suppressed = stack[-1] if stack else (None, False)
+                    current, suppressed, artifact = frame
+                    artifact = artifact or (bool(operands) and operands[0] == pikepdf.Name.Artifact)
+                    suppressed = suppressed or artifact
                     pending = None
                     if op == 'BDC':
                         if len(operands) != 2:
@@ -72,9 +91,11 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                         if not isinstance(properties, pikepdf.Dictionary):
                             raise ValueError('unresolved marked-content properties')
                         replacement = properties.get('/ActualText')
-                        if replacement is not None and (not isinstance(replacement, pikepdf.String) or (current is None and '/MCID' not in properties)):
+                        if replacement is not None and not isinstance(replacement, pikepdf.String):
                             raise ValueError('unsupported replacement text')
                         if '/MCID' in properties:
+                            if artifact and current is None:
+                                artifact, suppressed = False, False
                             if current is not None:
                                 raise ValueError('nested MCIDs are unsupported')
                             current = int(properties.MCID)
@@ -82,14 +103,19 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                             if key in marked_keys:
                                 raise ValueError('repeated marked content')
                             marked_keys.add(key)
-                        if replacement is not None:
+                            for outer in replacements:
+                                if outer is not None and outer['key'] is None:
+                                    outer['keys'].add(key)
+                        if replacement is not None and not artifact:
                             key = (page_id, stream_id, current)
-                            if current is not None and '/MCID' not in properties and not suppressed:
+                            if current is None and not suppressed:
+                                pending = {'text': str(replacement), 'shown': False, 'key': None, 'keys': set()}
+                            elif current is not None and '/MCID' not in properties and not suppressed:
                                 pending = {'text': str(replacement), 'shown': False, 'key': key}
                             elif not suppressed:
-                                blocks[key] = str(replacement)
+                                append_text(key, str(replacement))
                             suppressed = True
-                    stack.append((current, suppressed))
+                    stack.append((current, suppressed, artifact))
                     replacements.append(pending)
                     if len(stack) > max_depth:
                         raise ValueError('marked content depth limit')
@@ -97,66 +123,83 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                     if not stack:
                         raise ValueError('unbalanced marked content')
                     pending = replacements.pop()
+                    if pending is not None and pending['key'] is None:
+                        if len(pending['keys']) > 1:
+                            raise ValueError('unresolved replacement text mapping')
+                        pending['key'] = next(iter(pending['keys']), None)
+                        if pending['key'] is None:
+                            pending = None  # No referenced MCID: outside the tagged sequence.
                     if pending is not None:
-                        if not pending['shown'] or pending['key'] in images:
+                        if not pending['shown'] and not pending['text'].isspace():
                             raise ValueError('unsupported replacement text')
                         key = pending['key']
-                        blocks[key] = blocks.get(key, '') + pending['text']
+                        append_text(key, pending['text'])
                         marked_activity.add(key)
                     stack.pop()
                 elif op == 'Do' and any(item is not None for item in replacements):
-                    raise ValueError('unsupported replacement text')
-                elif op in ('Tj', 'TJ', "'", '"') and any(item is not None for item in replacements):
+                    obj = resources.get('/XObject', {}).get(str(operands[0])) if len(operands) == 1 else None
+                    if not isinstance(obj, pikepdf.Stream) or obj.get('/Subtype') not in (pikepdf.Name.Image, pikepdf.Name.Form):
+                        raise ValueError('unsupported replacement text')
                     for item in replacements:
                         if item is not None:
                             item['shown'] = True
-                elif op == 'Do' and not (stack and stack[-1][1]):
+                elif (op in ('Tj', 'TJ', "'", '"') or op in paint_ops) and any(item is not None for item in replacements):
+                    for item in replacements:
+                        if item is not None:
+                            item['shown'] = True
+                elif op == 'Do' and not frame[1]:
                     xobject = resources.get('/XObject', {}).get(str(operands[0])) if operands else None
                     if xobject is None:
                         raise ValueError('unresolved nested content')
                     subtype = xobject.get('/Subtype')
-                    current = stack[-1][0] if stack else None
+                    current = frame[0]
                     if subtype == pikepdf.Name.Form:
-                        if current is not None:
-                            raise ValueError('unsupported nested content')
                         identity = xobject.objgen
                         if identity == (0, 0) or identity in ancestors:
                             raise ValueError('cyclic or direct form content')
                         parse_stream(xobject, xobject.get('/Resources', resources), page_id,
-                                     identity, ancestors | {identity}, depth + 1)
+                                     stream_id if current is not None else identity, ancestors | {identity},
+                                     depth + 1, inherited_mcid=current)
                     elif current is not None and subtype == pikepdf.Name.Image:
                         key = (page_id, stream_id, current)
                         marked_activity.add(key)
-                        if key in images or key in blocks:
-                            raise ValueError('ambiguous image content')
                         length = xobject.get('/Length')
                         if not isinstance(length, int) or length < 0 or length > max_image_bytes:
                             raise ValueError('image anchor size limit')
                         image_bytes = xobject.read_raw_bytes()
                         if len(image_bytes) > max_image_bytes:
                             raise ValueError('image anchor size limit')
-                        images[key] = hashlib.sha256(image_bytes).hexdigest()
+                        digest = hashlib.sha256(image_bytes).hexdigest()
+                        images[key] = digest
+                        pieces.setdefault(key, []).append(['image', digest])
                     elif current is not None:
                         raise ValueError('unsupported nested content')
-                elif stack and stack[-1][0] is not None and not stack[-1][1]:
-                    key = (page_id, stream_id, stack[-1][0])
-                    marked_activity.add(key)
+                elif frame[0] is not None and not frame[1]:
+                    key = (page_id, stream_id, frame[0])
                     if op in ('Tj', "'", '"'):
-                        if key in images:
-                            raise ValueError('mixed image and text content')
-                        blocks[key] = blocks.get(key, '') + str(operands[-1])
+                        append_text(key, str(operands[-1]))
                     elif op == 'TJ':
-                        if key in images:
-                            raise ValueError('mixed image and text content')
-                        blocks[key] = blocks.get(key, '') + ''.join(str(x) for x in operands[0] if isinstance(x, pikepdf.String))
+                        append_text(key, ''.join(str(x) for x in operands[0] if isinstance(x, pikepdf.String)))
+                    elif op == 'INLINE IMAGE':
+                        raise ValueError('unsupported nested content operator')
+                    else:
+                        fingerprint = graphic_hashes.setdefault(key, hashlib.sha256())
+                        fingerprint.update(json.dumps([op, [str(x) for x in operands]]).encode('utf-8'))
+                        if op in paint_ops:
+                            marked_activity.add(key)
+                            digest = fingerprint.hexdigest()
+                            graphics[key] = digest
+                            sequence = pieces.setdefault(key, [])
+                            if sequence and sequence[-1][0] == 'graphic':
+                                sequence[-1][1] = digest
+                            else:
+                                sequence.append(['graphic', digest])
+
             if stack:
                 raise ValueError('unbalanced marked content')
 
         for page in pdf.pages:
             parse_stream(page, page.obj.get('/Resources', {}), page.obj.objgen, None, set())
-        root = pdf.Root.get('/StructTreeRoot')
-        if root is None:
-            raise ValueError('missing structure tree')
         result = []
         visited = set()
         used = set()
@@ -177,15 +220,16 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                     raise ValueError('unresolved page mapping')
                 if key in used:
                     raise ValueError('duplicate marked content')
-                if key not in blocks and key not in images:
+                if key not in blocks and key not in images and key not in graphics:
                     if key in marked_keys and key not in marked_activity:
                         used.add(key)
                         return
                     raise ValueError('unresolved marked content')
                 used.add(key)
+                composite = len(pieces[key]) > 1
                 result.append({'page': pages[key[0]], 'mcid': node,
-                               'kind': 'image' if key in images else 'text',
-                               'text': images[key] if key in images else blocks[key],
+                               'kind': 'mixed' if composite else pieces[key][0][0],
+                               'text': json.dumps(pieces[key], ensure_ascii=False) if composite else pieces[key][0][1],
                                'stream': list(stream_id) if stream_id is not None else None})
             elif isinstance(node, pikepdf.Dictionary):
                 identity = node.objgen
@@ -199,11 +243,17 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                         raise ValueError('unsupported object reference')
                     link = target.get('/Subtype') == pikepdf.Name.Link
                     action = target.get('/A') if link else None
-                    if link and (not isinstance(action, pikepdf.Dictionary) or
-                                 action.get('/S') != pikepdf.Name.URI or
-                                 not isinstance(action.get('/URI'), pikepdf.String) or
-                                 '/Next' in action or '/Dest' in target):
-                        raise ValueError('unsupported object reference')
+                    link_value = None
+                    if link:
+                        if isinstance(action, pikepdf.Dictionary) and '/Next' not in action and '/Dest' not in target:
+                            if action.get('/S') == pikepdf.Name.URI and isinstance(action.get('/URI'), pikepdf.String):
+                                link_value = {'uri': str(action.URI)}
+                            elif action.get('/S') == pikepdf.Name.GoTo and isinstance(action.get('/D'), (pikepdf.String, pikepdf.Name)):
+                                link_value = {'named_destination': str(action.D)}
+                        elif action is None and isinstance(target.get('/Dest'), (pikepdf.String, pikepdf.Name)):
+                            link_value = {'named_destination': str(target.Dest)}
+                        if link_value is None:
+                            raise ValueError('unsupported object reference')
                     page_matches = [p for p in pdf.pages if any(
                         isinstance(a, pikepdf.Dictionary) and a.objgen != (0, 0) and a.objgen == target.objgen
                         for a in p.obj.get('/Annots', []))]
@@ -219,10 +269,10 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                         contents = target.get('/Contents')
                         if contents is not None and not isinstance(contents, pikepdf.String):
                             raise ValueError('unsupported object reference')
+                        link_value['contents'] = str(contents or '')
                         result.append({'page': pages[page.objgen], 'mcid': None, 'kind': 'link',
                                        'annotation': list(target.objgen), 'stream': None,
-                                       'text': json.dumps({'uri': str(action.URI),
-                                                           'contents': str(contents or '')}, sort_keys=True)})
+                                       'text': json.dumps(link_value, sort_keys=True)})
                         return
                     fields = {}
                     field = target

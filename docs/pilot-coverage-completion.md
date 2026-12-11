@@ -9,7 +9,7 @@ representation is supported or that a human pilot has occurred.
 | --- | --- | --- |
 | Overlay assessment | Four local render states compare glyph contribution with/without a later opaque path and with/without the overlapping preceding text. Reports contain reference/suppressed glyph-pixel counts and suppression fraction. | Review evidence at bounded resolution, not proof of safe redaction. Images, patterns, every transparency interaction and arbitrary malformed PDFs are not covered. |
 | Nested locations | Parent Form transforms map text/path bounds into page coordinates, including rotation. Nested overlays use the same renderer. Clipped text still gets no misleading visible box. | Eight levels, 10,000 objects, 20 render candidates per page, 1,200-pixel overlay maximum dimension. Limits fail closed. |
-| Reading order | URI Link OBJR is resolved only with a supported action, unique page membership, verified page agreement and a non-repeated indirect object. | Other action types, ambiguous links, duplicate/reassigned anchors and unsupported tag structures remain explicitly unresolved. |
+| Reading order | URI/named GoTo Link OBJR, parent-MCID forms, single-anchor replacement wrappers, artifact exclusion, and typed text/image/vector blocks are resolved for the observed reference patterns. Link mapping requires unique page membership and an indirect object. | Other action types, ambiguous replacement spans/links and unsupported tag structures remain explicitly unresolved. Reading-order parsing allows 1,000,000 operators, 10,000 nodes and depth 64, under the existing worker timeout. |
 | Privacy fields | Catalog, page and invoked Form XObject XMP metadata are inspected with the existing XML/traversal guards. | Embedded payloads and prior revisions stay outside the initial scope. |
 | Contact discovery | International compact numbers and parentheses without trailing spaces are recognized; obvious malformed email locals/domain labels are rejected. | Review heuristic; no claim of complete international telephone/email validation. |
 | OCR | Bundled PDFium renders each page in an isolated bounded subprocess. Optional Poppler override remains available. English/Hindi best models are pinned. | 25 pages, 2,400 pixels, 8 MiB, shared timeout; missing models/errors remain distinct, and OCR stays partial. |
@@ -62,13 +62,35 @@ The contact controls contain six positives and six negatives. The overlay contro
 include text-before/after-path, color/alpha, curves, clipped/non-contributing
 paths and transformed forms at all four rotations. Counts are fixture-scoped.
 
-Final suite, clean-wheel, corpus, timing and OS results will be recorded here
-once those runs finish. Never infer a passed OS run merely from adding a CI job.
+## Verified results
+
+- Full local suite: **251 passed**. Wheel build and clean-environment installed
+  smoke test passed after these resolver changes.
+- Real OCR passed on Linux, Windows and Intel macOS, including English/Hindi
+  image-only PDFs and the browser adapter. The two synthetic OCR images each had
+  zero character edits, all three phrases found and no absent-control detection
+  on each OS. See [versioned OS evidence](pilot-os-ocr-results.json).
+- Installed CLI: **10/10** licensed mirrored reference PDFs executed, **10/10**
+  completed veraPDF validation without machine-rule failures, and **10/10**
+  resolved self-comparison. This includes the nine available reference-suite
+  examples and the separate Matterhorn Protocol PDF. Self-comparison verifies
+  mapping/identity, not correct spoken order or screen-reader agreement.
+- Source URLs, attribution, sizes and hashes are in the
+  [reference source lock](../tests/corpus/pdfua-reference-sources.json). The mirror
+  is pinned to commit `5edbbfec7f6d6ec5561bcf929683945e54279032` and credits
+  the PDF Association under CC BY 4.0. No mirror implementation code was imported.
+- Full-scope reports deliberately remain incomplete (exit 2): native/object
+  traversal limits, optional OCR and human review still apply. A successful
+  reference comparison does not make every module complete.
+
+The comprehensive 3,042-document rerun and timing evidence are recorded separately
+when complete. Their execution rate is not detection accuracy.
 
 ## External and human gates
 
-- The reference-suite ZIP at the official PDF Association URL still returned HTTP
-  403 on this run. Its landing page is available; no ZIP results are claimed.
+- The official reference-suite ZIP returned HTTP 403. The independently hosted,
+  attributed mirror above was tested; identity with that inaccessible ZIP is not
+  claimed.
 - The pinned veraPDF RowSpan case still has a rule-identity discrepancy. See the
   [maintainer-ready reproduction](verapdf-rowspan-reproduction.md). No external
   issue or message was posted automatically and no expected result was rewritten.

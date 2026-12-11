@@ -152,6 +152,11 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
             uri = action.get('/URI')
             if isinstance(uri, pikepdf.String):
                 yield ('link_uri', page_number, str(uri))
+        if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.GoTo:
+            yield from value_strings(action.get('/D'), 'link_destination', page_number)
+        if annotation.get('/Dest') is not None:
+            yield from value_strings(annotation.get('/Dest'), 'link_destination', page_number)
+
 
     def page_link_uris(page, page_number):
         for annotation in page.obj.get('/Annots', []):

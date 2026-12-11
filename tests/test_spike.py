@@ -35,7 +35,7 @@ def test_order_change_has_identical_render(tmp_path):
     assert tagged_sequence(tmp_path / 'approved.pdf') != tagged_sequence(tmp_path / 'order-swapped.pdf')
 
 
-def test_nested_form_content_is_reported_as_unsupported(tmp_path):
+def test_form_content_inherits_parent_mcid(tmp_path):
     import pikepdf
     import pytest
 
@@ -51,9 +51,11 @@ def test_nested_form_content_is_reported_as_unsupported(tmp_path):
         form.Resources = page.obj.Resources
         page.obj.Resources.XObject = pikepdf.Dictionary(Fm=form)
         page.obj.Contents = pdf.make_stream(b'/P <</MCID 0>> BDC /Fm Do EMC')
+        pdf.Root.StructTreeRoot.K = pikepdf.Array([pdf.Root.StructTreeRoot.K[0]])
         pdf.save(nested)
-    with pytest.raises(ValueError, match='nested content'):
-        tagged_sequence(nested)
+    sequence = tagged_sequence(nested)
+    assert len(sequence) == 1 and sequence[0]['mcid'] == 0
+    assert sequence[0]['text'] == 'Nested text'
 
 
 def test_nested_structure_with_text_array_preserves_order(tmp_path):

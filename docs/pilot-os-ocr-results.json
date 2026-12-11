@@ -1,0 +1,114 @@
+{
+  "workflow_run": 48802348322,
+  "commit": "f1dbff1eb666d94bf459ddbb1343d87cd4655809",
+  "results": [
+    {
+      "os": "linux",
+      "job_id": 150043440353,
+      "version": "5.5.0",
+      "metrics": {
+        "scope": "Two synthetic images only; not real-world OCR precision, recall or a safety certificate.",
+        "normalization": "collapse whitespace; preserve case and punctuation",
+        "results": [
+          {
+            "language": "eng",
+            "fixture_sha256": "1718bc5eeba7d0c0f1ea2e08de461dd7608b86f410d9082bb63787ed4650b03c",
+            "model_sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+            "reference_characters": 52,
+            "character_edits": 0,
+            "character_error_rate": 0,
+            "expected_phrase_occurrences": 3,
+            "observed_phrase_occurrences": 3,
+            "negative_controls": 1,
+            "negative_control_detections": 0
+          },
+          {
+            "language": "hin",
+            "fixture_sha256": "233d523761640c249c0f92464c1446c50e31d94d23c47229a1a9882739887c2e",
+            "model_sha256": "bd2e65a2184af08a167b0be2439e91fa5edbc4394399ca2f692b843ae26e78d6",
+            "reference_characters": 33,
+            "character_edits": 0,
+            "character_error_rate": 0,
+            "expected_phrase_occurrences": 3,
+            "observed_phrase_occurrences": 3,
+            "negative_controls": 1,
+            "negative_control_detections": 0
+          }
+        ]
+      },
+      "passed_tests": 3
+    },
+    {
+      "os": "windows",
+      "job_id": 150043440172,
+      "version": "5.5.0",
+      "metrics": {
+        "scope": "Two synthetic images only; not real-world OCR precision, recall or a safety certificate.",
+        "normalization": "collapse whitespace; preserve case and punctuation",
+        "results": [
+          {
+            "language": "eng",
+            "fixture_sha256": "1718bc5eeba7d0c0f1ea2e08de461dd7608b86f410d9082bb63787ed4650b03c",
+            "model_sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+            "reference_characters": 52,
+            "character_edits": 0,
+            "character_error_rate": 0,
+            "expected_phrase_occurrences": 3,
+            "observed_phrase_occurrences": 3,
+            "negative_controls": 1,
+            "negative_control_detections": 0
+          },
+          {
+            "language": "hin",
+            "fixture_sha256": "233d523761640c249c0f92464c1446c50e31d94d23c47229a1a9882739887c2e",
+            "model_sha256": "bd2e65a2184af08a167b0be2439e91fa5edbc4394399ca2f692b843ae26e78d6",
+            "reference_characters": 33,
+            "character_edits": 0,
+            "character_error_rate": 0,
+            "expected_phrase_occurrences": 3,
+            "observed_phrase_occurrences": 3,
+            "negative_controls": 1,
+            "negative_control_detections": 0
+          }
+        ]
+      },
+      "passed_tests": 3
+    },
+    {
+      "os": "macos-intel",
+      "job_id": 150043439665,
+      "version": "5.5.3",
+      "metrics": {
+        "scope": "Two synthetic images only; not real-world OCR precision, recall or a safety certificate.",
+        "normalization": "collapse whitespace; preserve case and punctuation",
+        "results": [
+          {
+            "language": "eng",
+            "fixture_sha256": "1718bc5eeba7d0c0f1ea2e08de461dd7608b86f410d9082bb63787ed4650b03c",
+            "model_sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+            "reference_characters": 52,
+            "character_edits": 0,
+            "character_error_rate": 0,
+            "expected_phrase_occurrences": 3,
+            "observed_phrase_occurrences": 3,
+            "negative_controls": 1,
+            "negative_control_detections": 0
+          },
+          {
+            "language": "hin",
+            "fixture_sha256": "233d523761640c249c0f92464c1446c50e31d94d23c47229a1a9882739887c2e",
+            "model_sha256": "bd2e65a2184af08a167b0be2439e91fa5edbc4394399ca2f692b843ae26e78d6",
+            "reference_characters": 33,
+            "character_edits": 0,
+            "character_error_rate": 0,
+            "expected_phrase_occurrences": 3,
+            "observed_phrase_occurrences": 3,
+            "negative_controls": 1,
+            "negative_control_detections": 0
+          }
+        ]
+      },
+      "passed_tests": 3
+    }
+  ]
+}

@@ -26,7 +26,7 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
         if len(pdf.pages) > max_pages:
             raise ValueError('baseline page limit')
     before = tagged_sequence(baseline)
-    after = tagged_sequence(Path(candidate))
+    after = before if Path(candidate).resolve() == baseline.resolve() else tagged_sequence(Path(candidate))
     if not before or not after or len(before) > 10000 or len(after) > 10000:
         raise ValueError('empty or oversized reading order')
     # Only repeated content needs reference-assisted alignment. Unrelated

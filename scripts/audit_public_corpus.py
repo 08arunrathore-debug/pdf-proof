@@ -31,7 +31,8 @@ def audit(row, args):
     command = [str(args.cli.resolve()), 'check', str(source), '--checks', 'privacy,accessibility',
                '--terms', str(terms), '--match', 'normalized', '--baseline', str(source),
                '--timeout', '30', '--out', str(output.resolve()), '--html', str(report.resolve())]
-    ua1 = row['repo'] == 'veraPDF/veraPDF-corpus' and row['source_path'].startswith('PDF_UA-1/')
+    ua1 = ((row['repo'] == 'veraPDF/veraPDF-corpus' and row['source_path'].startswith('PDF_UA-1/'))
+           or row.get('validation_profile') == 'PDF/UA-1')
     if args.validator and ua1:
         command += ['--verapdf', str(args.validator.resolve())]
     if args.ocr and row['repo'] != 'veraPDF/veraPDF-corpus' and row.get('terms_file'):
