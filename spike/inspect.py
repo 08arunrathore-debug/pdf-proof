@@ -195,19 +195,35 @@ def tagged_sequence(path: Path, *, max_nodes: int = 10000, max_depth: int = 64, 
                     visited.add(identity)
                 if node.get('/Type') == pikepdf.Name.OBJR:
                     target = node.get('/Obj')
-                    if not isinstance(target, pikepdf.Dictionary) or target.get('/Subtype') != pikepdf.Name.Widget:
+                    if not isinstance(target, pikepdf.Dictionary) or target.get('/Subtype') not in (pikepdf.Name.Widget, pikepdf.Name.Link):
+                        raise ValueError('unsupported object reference')
+                    link = target.get('/Subtype') == pikepdf.Name.Link
+                    action = target.get('/A') if link else None
+                    if link and (not isinstance(action, pikepdf.Dictionary) or
+                                 action.get('/S') != pikepdf.Name.URI or
+                                 not isinstance(action.get('/URI'), pikepdf.String) or
+                                 '/Next' in action or '/Dest' in target):
                         raise ValueError('unsupported object reference')
                     page_matches = [p for p in pdf.pages if any(
                         isinstance(a, pikepdf.Dictionary) and a.objgen != (0, 0) and a.objgen == target.objgen
                         for a in p.obj.get('/Annots', []))]
                     page = node.get('/Pg', inherited_page)
                     if len(page_matches) != 1 or (page is not None and page.objgen != page_matches[0].obj.objgen):
-                        raise ValueError('unresolved widget page mapping')
+                        raise ValueError('unresolved annotation page mapping' if link else 'unresolved widget page mapping')
                     page = page_matches[0].obj
-                    reference = ('widget', target.objgen)
+                    reference = ('link' if link else 'widget', target.objgen)
                     if target.objgen == (0, 0) or reference in used:
                         raise ValueError('repeated or direct widget reference')
                     used.add(reference)
+                    if link:
+                        contents = target.get('/Contents')
+                        if contents is not None and not isinstance(contents, pikepdf.String):
+                            raise ValueError('unsupported object reference')
+                        result.append({'page': pages[page.objgen], 'mcid': None, 'kind': 'link',
+                                       'annotation': list(target.objgen), 'stream': None,
+                                       'text': json.dumps({'uri': str(action.URI),
+                                                           'contents': str(contents or '')}, sort_keys=True)})
+                        return
                     fields = {}
                     field = target
                     parents = set()

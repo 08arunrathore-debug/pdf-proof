@@ -18,6 +18,7 @@ async function connect() {
   if (!response.ok) throw new Error('Unable to connect. Restart the local server and reload.');
   session = await response.json();
   document.getElementById('ocr').disabled = !session.ocr;
+  document.querySelector('option[value="pdfua-machine"]').disabled = !session.validator;
   document.getElementById('ocr-status').textContent = session.ocr
     ? 'Local OCR configured. Requires full privacy checks and sensitive terms. Recognition can miss or misread text; coverage remains partial.'
     : 'Local OCR is not configured. Restart pdfproof-web with --ocr and --ocr-data to enable it.';
@@ -54,6 +55,8 @@ form.addEventListener('submit', async event => {
     if (approval && !baseline) throw new Error('Select the baseline PDF for this approval manifest.');
     if (scope === 'native-text' && (checks.length !== 1 || checks[0] !== 'privacy' || !terms.trim()))
       throw new Error('Native-text scope requires privacy only and sensitive terms.');
+    if (scope === 'pdfua-machine' && (checks.length !== 1 || checks[0] !== 'accessibility' || baseline))
+      throw new Error('Machine-only scope requires accessibility only and no baseline.');
     const ocr = document.getElementById('ocr').checked;
     if (ocr && (scope !== 'full' || !checks.includes('privacy') || !terms.trim()))
       throw new Error('OCR requires full privacy checks and sensitive terms.');

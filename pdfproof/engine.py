@@ -212,6 +212,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             except ValueError as exc:
                 order_status = {
                     'unsupported object reference': 'unsupported_object_reference',
+                    'unresolved annotation page mapping': 'unresolved_annotation_mapping',
                     'unresolved widget page mapping': 'unresolved_widget_page_mapping',
                     'repeated or direct widget reference': 'ambiguous_widget_reference',
                     'unresolved widget field mapping': 'unresolved_widget_field_mapping',
@@ -297,7 +298,7 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
             'contact_discovery': {'status': 'failed' if result.get('contact_discovery_error') else 'partial',
                                   'reason': result.get('contact_discovery_error') or 'native_text_patterns_only'},
             'overlay_assessment': {'status': 'failed' if result.get('overlay_assessment_error') else 'partial',
-                                   'reason': result.get('overlay_assessment_error') or 'limited_top_level_rectangles'},
+                                   'reason': result.get('overlay_assessment_error') or 'bounded_rendered_path_observations'},
             'ocr': {'status': 'skipped', 'reason': 'ocr_disabled'},
         }
     if ocr is not None and 'privacy' in checks and scope != 'native-text' and 'error' not in result:

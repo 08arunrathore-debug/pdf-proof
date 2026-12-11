@@ -140,3 +140,28 @@ def test_nested_replacement_external_object_remains_unresolved(tmp_path):
         pdf.save(source)
     with pytest.raises(ValueError, match='unsupported replacement text'):
         tagged_sequence(source)
+
+
+def test_uri_link_objr_is_page_verified_and_evidence_is_masked(tmp_path):
+    from spike.inspect import tagged_sequence
+    from pdfproof.order import compare_order
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page()
+    link = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Annot,
+        Subtype=pikepdf.Name.Link, Rect=pikepdf.Array([10, 20, 90, 40]),
+        A=pikepdf.Dictionary(S=pikepdf.Name.URI, URI=pikepdf.String('https://example.invalid/SYNTHETIC-PRIVATE'))))
+    page.obj.Annots = pikepdf.Array([link])
+    pdf.Root.StructTreeRoot = pikepdf.Dictionary(K=pikepdf.Array([
+        pikepdf.Dictionary(Type=pikepdf.Name.OBJR, Obj=link, Pg=page.obj)]))
+    source = tmp_path / 'uri.pdf'; pdf.save(source)
+    assert tagged_sequence(source)[0]['kind'] == 'link'
+    changes, refs, classification, _ = compare_order(source, source, max_bytes=1000000, max_pages=10)
+    assert not changes and classification == 'unchanged'
+    assert refs[0]['page'] == 1 and refs[0]['annotation']
+    assert 'SYNTHETIC-PRIVATE' not in json.dumps(refs)
+    other = pdf.add_blank_page()
+    other.obj.Annots = pikepdf.Array([link])
+    pdf.save(source)
+    with pytest.raises(ValueError, match='unresolved annotation page mapping'):
+        tagged_sequence(source)
+    pdf.close()

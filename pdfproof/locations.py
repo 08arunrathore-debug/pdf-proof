@@ -2,6 +2,7 @@
 import pypdfium2.raw as raw
 
 from .geometry import normalized_bbox
+from .pageobjects import objects, page_bounds, has_clip
 
 
 def visible_page_bounds(page, boxes):
@@ -16,22 +17,18 @@ def visible_page_bounds(page, boxes):
         return None
     # Character geometry alone does not establish visible text. Reject matches
     # overlapping invisible, clip-only, or explicitly clipped text objects.
-    # Forms are not mapped reliably here and are treated as unresolved.
     found = False
-    for i, obj in enumerate(page.get_objects(max_depth=1)):
-        if i >= 10000 or obj.type == raw.FPDF_PAGEOBJ_FORM:
-            return None
+    for obj in objects(page):
         if obj.type != raw.FPDF_PAGEOBJ_TEXT:
             continue
-        box = obj.get_bounds()
+        box = page_bounds(obj)
         intersects = max(box[0], bounds[0]) < min(box[2], bounds[2]) and max(box[1], bounds[1]) < min(box[3], bounds[3])
         if not intersects:
             continue
         found = True
         mode = raw.FPDFTextObj_GetTextRenderMode(obj.raw)
-        clip = raw.FPDFPageObj_GetClipPath(obj.raw)
         if mode in (raw.FPDF_TEXTRENDERMODE_INVISIBLE, raw.FPDF_TEXTRENDERMODE_CLIP,
-                    raw.FPDF_TEXTRENDERMODE_UNKNOWN) or (clip and raw.FPDFClipPath_CountPaths(clip) > 0):
+                    raw.FPDF_TEXTRENDERMODE_UNKNOWN) or has_clip(obj):
             return None
     if not found:
         return None

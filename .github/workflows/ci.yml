@@ -73,3 +73,19 @@ jobs:
         run: python scripts/prepare_verapdf_ci.py
       - name: Validate public PDF/UA-1 fixtures
         run: python -m pytest -q tests/test_verapdf.py::test_real_corpus_when_configured
+
+      - name: Install Linux OCR engine
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - name: Install macOS OCR engine
+        if: runner.os == 'macOS'
+        run: brew install tesseract
+      - name: Install Windows OCR engine
+        if: runner.os == 'Windows'
+        run: choco install tesseract --version=5.5.0.20241111 --no-progress -y
+      - name: Provision pinned OCR models
+        run: python scripts/prepare_ocr.py --out "${{ runner.temp }}/ocr-models" --languages eng+hin
+      - name: Verify real English and Hindi OCR
+        env:
+          PDFPROOF_OCR_DATA: ${{ runner.temp }}/ocr-models
+        run: python scripts/test_ocr_ci.py

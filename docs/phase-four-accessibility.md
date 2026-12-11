@@ -80,3 +80,9 @@ Later update: the [public corpus audit](public-corpus-audit.md) introduces
 `tag-order-v5` for verified widget OBJR references and explicit unsupported object
 reference reporting. The version-4 evidence above is historical; baseline
 approvals must be recreated after human review for version 5.
+
+
+Current update: resolver `tag-order-v7` adds verified URI Link OBJR mappings.
+The v4/v5 statements above record earlier engineering evidence. Reapprove
+baselines after human review with the current CLI; see the
+[current runbook](private-pilot.md#current-pilot-verification-extension).

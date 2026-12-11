@@ -108,7 +108,7 @@ Provisioning and protecting the terms file is the CI owner's responsibility. Do 
 The `real-verapdf` CI job downloads and checksum-verifies veraPDF 1.30.4 and the public corpus pass/fail fixtures before running the real validator test on Linux, Windows and macOS. It requires Java and network access during CI setup; PDF Proof does not download the validator during a scan. See the [corpus evidence](docs/verapdf-corpus-validation.md) for provenance and local results.
 
 
-Reading-order resolver `tag-order-v6` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v6.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v6.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
+Reading-order resolver `tag-order-v7` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v7.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v7.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
 
 ## Engineering case study
 
@@ -122,8 +122,8 @@ The [public corpus audit](docs/public-corpus-audit.md) describes the source-lock
 real validator checks, and unsupported cases. Downloads and detailed reports
 stay in the ignored `tests/public-corpus/` directory.
 
-Optional local rendered-page review requires Tesseract with English language data
-and Poppler's `pdftoppm`, installed before scanning:
+Optional local rendered-page review requires Tesseract and the selected local language models.
+PDFium renders pages in an isolated process by default; Poppler is an optional override:
 
 ```sh
 pdfproof check candidate.pdf --checks privacy --terms private-terms.txt --ocr /absolute/path/to/tesseract --ocr-renderer /absolute/path/to/pdftoppm --out review.json --html review.html
@@ -137,7 +137,7 @@ verifies real OCR execution on Linux. OCR is not part of the native-text-only ga
 
 The current reading-order resolver verifies selected tagged widget references;
 unsupported object references and ambiguous field/page mappings are reported.
-After human re-review, recreate old baseline approvals for `tag-order-v6`.
+After human re-review, recreate old baseline approvals for `tag-order-v7`.
 
 
 ## Local browser interface
@@ -190,3 +190,12 @@ Use `--ocr-data /path/to/tessdata_best --ocr-languages eng+hin` with the local
 Tesseract executable. Explicit model setup, Windows/macOS/Linux installation,
 browser configuration, and the reviewed PDF/UA rule discrepancies are documented
 in [the validator and OCR review](docs/validator-and-ocr-review.md).
+
+### Machine-only accessibility gate
+
+`pdfproof check candidate.pdf --checks accessibility --scope pdfua-machine --verapdf /path/to/verapdf --out ua.json --html ua.html`
+returns 0 for completed clear machine checks, 1 for blocking machine findings,
+and 2 when the required stage fails or the input cannot be inspected. This scope
+excludes reading-order regression and human accessibility review; it is not a
+PDF/UA conformance certificate. The same scope is available in the configured UI.
+See [current coverage and verification](docs/pilot-coverage-completion.md).
