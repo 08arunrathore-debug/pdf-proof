@@ -64,7 +64,7 @@ paths and transformed forms at all four rotations. Counts are fixture-scoped.
 
 ## Verified results
 
-- Full local suite: **251 passed**. Wheel build and clean-environment installed
+- Full local suite after the rule-path follow-up: **254 passed**. Wheel build and clean-environment installed
   smoke test passed after these resolver changes.
 - Real OCR passed on Linux, Windows and Intel macOS, including English/Hindi
   image-only PDFs and the browser adapter. The two synthetic OCR images each had
@@ -91,8 +91,17 @@ fixtures and two scopes. Labeled counts, policy exits and unchanged-input checks
 passed. Median times ranged from 1.18 to 2.99 seconds on shared hardware while the
 corpus audit ran; these are not production latency targets.
 
-The comprehensive 3,042-document rerun is reported in the PR and local audit
-reports when complete. Its execution rate is not detection accuracy.
+The [installed-wheel corpus summary](verification/pilot-corpus-summary.json)
+records **3,042/3,042 completed executions**, 2,995 unique hashes, all **207/207**
+labelled term/document pairs across 60 labelled fixtures, 77 completed partial OCR
+stages on TB3, 543 resolved self-comparisons, and 297 completed PDF/UA-1 validator
+stages. Masking, input integrity and exit consistency checks passed throughout.
+Full scope returned 2 for every entry; one encrypted input and one page-limit
+input retained explicit inspection errors. Untagged and ambiguous mappings were
+not counted as successful comparisons. Detailed local reports stay under
+`tests/public-corpus/pilot-final-v7-report/`; private local paths are not published.
+These figures measure execution, scoped observations and labelled term presence,
+not overall detection accuracy or human accessibility agreement.
 
 ## F01–F10 pilot status
 
@@ -125,3 +134,17 @@ reports when complete. Its execution rate is not detection accuracy.
 - Real reviewer-confirmed precision, false blocks and time saved remain unknown.
 - The owner must select distribution/licensing terms and authorize any release.
   No release publication or merge is authorized by this implementation work.
+
+## Follow-up rule-path verification
+
+The [RowSpan diagnosis](verapdf-rowspan-reproduction.md) now explains the pinned
+validator's table model and records three real-binary controls. They demonstrate
+that the original defect is detected under rule 42 and that a relocated span
+exercises rule 41. The original filename expectation remains a separate unresolved
+upstream question; reviewed rule agreement is not relabelled as 100%. CI now
+provisions the pinned fixture and runs these controls on all three OSes.
+
+Homebrew automatic metadata updates are disabled during CI dependency setup,
+using its [documented environment setting](https://docs.brew.sh/Manpage#environment).
+This reduces unrelated setup work; it does not prove the cause of an existing
+long-running hosted job or replace a completed CI result.

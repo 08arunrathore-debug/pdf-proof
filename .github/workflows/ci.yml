@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+# Avoid Homebrew's unrelated auto-update work delaying native dependency setup.
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+
 jobs:
   test:
     strategy:
@@ -72,7 +76,7 @@ jobs:
       - name: Install pinned veraPDF and corpus fixtures
         run: python scripts/prepare_verapdf_ci.py
       - name: Validate public PDF/UA-1 fixtures
-        run: python -m pytest -q tests/test_verapdf.py::test_real_corpus_when_configured
+        run: python -m pytest -q tests/test_verapdf.py::test_real_corpus_when_configured tests/test_rowspan_diagnosis.py::test_real_rowspan_controls_when_configured
 
       - name: Install Linux OCR engine
         if: runner.os == 'Linux'
