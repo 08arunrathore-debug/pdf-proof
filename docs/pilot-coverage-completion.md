@@ -64,7 +64,7 @@ paths and transformed forms at all four rotations. Counts are fixture-scoped.
 
 ## Verified results
 
-- Full local suite after the rule-path follow-up: **254 passed**. Wheel build and clean-environment installed
+- Full local suite after the rule-path follow-up: **257 passed**. Wheel build and clean-environment installed
   smoke test passed after these resolver changes.
 - Real OCR passed on Linux, Windows and Intel macOS, including English/Hindi
   image-only PDFs and the browser adapter. The two synthetic OCR images each had
@@ -148,3 +148,21 @@ Homebrew automatic metadata updates are disabled during CI dependency setup,
 using its [documented environment setting](https://docs.brew.sh/Manpage#environment).
 This reduces unrelated setup work; it does not prove the cause of an existing
 long-running hosted job or replace a completed CI result.
+
+## macOS CI dependency-build diagnosis
+
+The [completed macOS Python 3.13 job](https://github.com/08arunrathore-debug/pdf-proof/actions/runs/48802348322/job/150043440766)
+passed, but its log shows Homebrew building CMake for 33 minutes, jpeg-turbo for
+four minutes, OpenSSL for eight minutes and qpdf for five minutes. Homebrew no
+longer supplied bottles for that Intel configuration. This explains the long
+native-setup stage; automatic metadata updates alone were not the full cause.
+
+The [macOS setup helper](../scripts/prepare_macos_qpdf.py) now verifies the official
+qpdf 12.4.3 source archive SHA-256, uses the runner's existing CMake/compiler/zlib
+and jpeg-turbo, and builds only the shared qpdf library. It installs into private
+job storage and exports header/link/runtime paths for pikepdf. No system package
+is upgraded. The [supported qpdf native crypto configuration](https://qpdf.readthedocs.io/en/stable/installation.html#build-time-crypto-selection)
+avoids an unrelated OpenSSL upgrade; all PDF Proof tests still run, including
+password/encryption handling. Unit guards check missing runner headers, bad
+checksums, bounded subprocesses and the shared-only build sequence. A real macOS
+CI result is still required; Linux unit mocks are not evidence of a native build.

@@ -26,16 +26,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      # pikepdf 10.18.3 publishes ARM-only macOS wheels. Intel needs libqpdf.
+      # Intel pikepdf needs libqpdf; build only that pinned library with runner tools.
       - name: Install macOS native PDF build dependencies
         if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          brew install qpdf
-          qpdf_prefix="$(brew --prefix qpdf)"
-          test -f "$qpdf_prefix/include/qpdf/Constants.h"
-          echo "CXXFLAGS=-I$qpdf_prefix/include" >> "$GITHUB_ENV"
-          echo "LDFLAGS=-L$qpdf_prefix/lib" >> "$GITHUB_ENV"
+        run: python scripts/prepare_macos_qpdf.py
       - name: Install test and build dependencies
         run: python -m pip install '.[test]' build
       - name: Run tests
@@ -61,16 +55,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # pikepdf 10.18.3 publishes ARM-only macOS wheels. Intel needs libqpdf.
+      # Intel pikepdf needs libqpdf; build only that pinned library with runner tools.
       - name: Install macOS native PDF build dependencies
         if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          brew install qpdf
-          qpdf_prefix="$(brew --prefix qpdf)"
-          test -f "$qpdf_prefix/include/qpdf/Constants.h"
-          echo "CXXFLAGS=-I$qpdf_prefix/include" >> "$GITHUB_ENV"
-          echo "LDFLAGS=-L$qpdf_prefix/lib" >> "$GITHUB_ENV"
+        run: python scripts/prepare_macos_qpdf.py
       - name: Install Python dependencies
         run: python -m pip install '.[test]'
       - name: Install pinned veraPDF and corpus fixtures
