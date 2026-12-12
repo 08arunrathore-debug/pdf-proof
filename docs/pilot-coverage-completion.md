@@ -64,7 +64,7 @@ paths and transformed forms at all four rotations. Counts are fixture-scoped.
 
 ## Verified results
 
-- Full local suite after the rule-path follow-up: **257 passed**. Wheel build and clean-environment installed
+- Full local suite after the rule-path follow-up: **258 passed**. Wheel build and clean-environment installed
   smoke test passed after these resolver changes.
 - Real OCR passed on Linux, Windows and Intel macOS, including English/Hindi
   image-only PDFs and the browser adapter. The two synthetic OCR images each had
@@ -166,3 +166,22 @@ avoids an unrelated OpenSSL upgrade; all PDF Proof tests still run, including
 password/encryption handling. Unit guards check missing runner headers, bad
 checksums, bounded subprocesses and the shared-only build sequence. A real macOS
 CI result is still required; Linux unit mocks are not evidence of a native build.
+
+## macOS OCR provisioning follow-up
+
+[Run 48817373374](https://github.com/08arunrathore-debug/pdf-proof/actions/runs/48817373374)
+passed eight jobs, including both macOS Python versions, real Linux/Windows OCR,
+and the macOS validator/RowSpan checks. Its final macOS OCR setup failed before
+OCR tests: Homebrew attempted unrelated dependency source downloads from
+`ftp.gnu.org`, timed out repeatedly, then failed creating a lock directory.
+This is recorded as a CI provisioning failure, not an OCR accuracy failure.
+
+macOS CI now uses [setup-micromamba v3](https://github.com/mamba-org/setup-micromamba)
+and the prebuilt conda-forge Intel package `tesseract=5.5.3=hf76ddcb_0` in a private
+environment. No shell activation or Python substitution is performed. The action's
+environment-path output selects the exact executable through
+`PDFPROOF_TESSERACT`; the OCR test driver honors it before PATH discovery. The
+existing pinned English/Hindi best models and real browser/CLI tests remain
+required. This CI environment is not shipped in the Python wheel; ordinary local
+engine provisioning remains an operator choice. Fresh CI results must verify the
+new package path and dynamic libraries before calling the macOS OCR check passed.

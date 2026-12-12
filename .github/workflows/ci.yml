@@ -69,9 +69,27 @@ jobs:
       - name: Install Linux OCR engine
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
-      - name: Install macOS OCR engine
+      - name: Install pinned prebuilt macOS OCR engine
         if: runner.os == 'macOS'
-        run: brew install tesseract
+        id: macos-ocr
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: pdfproof-ocr
+          create-args: --channel conda-forge tesseract=5.5.3=hf76ddcb_0
+          init-shell: none
+          generate-run-shell: false
+          cache-environment: true
+          post-cleanup: all
+      - name: Select macOS OCR executable
+        if: runner.os == 'macOS'
+        env:
+          OCR_ENVIRONMENT: ${{ steps.macos-ocr.outputs.environment-path }}
+        shell: bash
+        run: |
+          tesseract_path="$OCR_ENVIRONMENT/bin/tesseract"
+          test -x "$tesseract_path"
+          "$tesseract_path" --version
+          echo "PDFPROOF_TESSERACT=$tesseract_path" >> "$GITHUB_ENV"
       - name: Install Windows OCR engine
         if: runner.os == 'Windows'
         run: choco install tesseract --version=5.5.0.20241111 --no-progress -y

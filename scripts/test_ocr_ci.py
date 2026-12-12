@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 
-executable = shutil.which('tesseract')
+executable = os.environ.get('PDFPROOF_TESSERACT') or shutil.which('tesseract')
 if executable is None and os.name == 'nt':
     candidate = Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'Tesseract-OCR/tesseract.exe'
     if candidate.is_file():
