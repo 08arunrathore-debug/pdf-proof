@@ -1,8 +1,68 @@
-"""Top-level painted-path observations for human review."""
+"""Bounded painted-path observations checked against local rendered pixels."""
 import ctypes
+import math
 import pypdfium2.raw as raw
+from PIL import ImageChops
 
 from .geometry import normalized_bbox
+from .pageobjects import objects, page_bounds
+
+
+def rendered_change(page, obj, target, text_objects):
+    """Measure hidden glyph pixels in a matched region; restore all memory state."""
+    width, height = page.get_size()
+    scale = min(1, 1200 / max(width, height))
+    if not math.isfinite(scale) or scale <= 0:
+        raise ValueError('invalid render size')
+    def snapshot():
+        bitmap = page.render(scale=scale)
+        try:
+            return bitmap.to_pil().convert('RGB')
+        finally:
+            bitmap.close()
+    active = ctypes.c_int()
+    if not raw.FPDFPageObj_GetIsActive(obj.raw, ctypes.byref(active)) or not active.value:
+        raise ValueError('unresolved object state')
+    disabled_text = []
+    before = snapshot()
+    if not raw.FPDFPageObj_SetIsActive(obj.raw, False):
+        raise ValueError('unresolved object state')
+    try:
+        without_path = snapshot()
+        for text_obj in text_objects:
+            state = ctypes.c_int()
+            if not raw.FPDFPageObj_GetIsActive(text_obj.raw, ctypes.byref(state)) or not state.value:
+                raise ValueError('unresolved text state')
+            if not raw.FPDFPageObj_SetIsActive(text_obj.raw, False):
+                raise ValueError('unresolved text state')
+            disabled_text.append(text_obj)
+        without_both = snapshot()
+        if not raw.FPDFPageObj_SetIsActive(obj.raw, True):
+            raise ValueError('unresolved object state')
+        without_text = snapshot()
+    finally:
+        restored = raw.FPDFPageObj_SetIsActive(obj.raw, active.value)
+        for text_obj in disabled_text:
+            restored = raw.FPDFPageObj_SetIsActive(text_obj.raw, True) and restored
+        if not restored:
+            raise RuntimeError('unresolved object state restoration')
+    box = (max(0, math.floor(target[0] * before.width)),
+           max(0, math.floor(target[1] * before.height)),
+           min(before.width, math.ceil(target[2] * before.width)),
+           min(before.height, math.ceil(target[3] * before.height)))
+    glyphs = ImageChops.difference(without_path.crop(box), without_both.crop(box)).convert('L')
+    visible = ImageChops.difference(before.crop(box), without_text.crop(box)).convert('L')
+    glyph_mask = glyphs.point(lambda value: 255 if value > 4 else 0)
+    visible_mask = visible.point(lambda value: 255 if value > 4 else 0)
+    hidden = ImageChops.multiply(glyph_mask, ImageChops.invert(visible_mask))
+    total = glyph_mask.histogram()[255]
+    suppressed = hidden.histogram()[255]
+    if not total or not suppressed:
+        return None
+    return {'reference_glyph_pixels': total, 'suppressed_glyph_pixels': suppressed,
+            'suppressed_fraction': round(suppressed / total, 4),
+            'method': 'four_state_local_render', 'maximum_dimension': 1200}
+
 
 
 def overlap(a, b):
@@ -40,29 +100,35 @@ def rectangle(obj):
 
 
 def observe(page, page_findings, page_number):
-    """Report possible overlaps; clipping, blend modes, and visibility are unresolved."""
+    """Report renderer-observed suppression; general document coverage remains limited."""
     matches = [(f['term_index'], box) for f in page_findings
                if f.get('source') == 'page_text' and f.get('match_mode') in ('exact', 'normalized')
                for box in (f.get('bounds') or [])]
     if not matches:
         return []
     prior_text, output = [], []
-    for index, obj in enumerate(page.get_objects(max_depth=1)):
-        if index >= 10000:
-            raise ValueError('page object limit')
+    rendered = 0
+    for obj in objects(page):
         try:
             if obj.type == raw.FPDF_PAGEOBJ_TEXT:
-                prior_text.append(normalized_bbox(obj.get_bounds(), page.get_bbox(), page.get_rotation()))
+                prior_text.append((normalized_bbox(page_bounds(obj), page.get_bbox(), page.get_rotation()), obj))
             elif obj.type == raw.FPDF_PAGEOBJ_PATH and opaque_filled(obj):
-                box = normalized_bbox(obj.get_bounds(), page.get_bbox(), page.get_rotation())
+                box = normalized_bbox(page_bounds(obj), page.get_bbox(), page.get_rotation())
                 rectangular = rectangle(obj)
                 for term_index, target in matches:
-                    if overlap(box, target) and any(overlap(text, target) for text in prior_text):
+                    if overlap(box, target) and any(overlap(text, target) for text, _ in prior_text):
+                        rendered += 1
+                        if rendered > 20:
+                            raise RuntimeError('overlay render limit')
+                        evidence = rendered_change(page, obj, target, [text_obj for text_box, text_obj in prior_text if overlap(text_box, target)])
+                        if evidence is None:
+                            continue
                         output.append({'module': 'privacy', 'rule_id': 'PRIV-OVERLAY-001' if rectangular else 'PRIV-OVERLAY-002',
                                        'result_type': 'review', 'severity': 'high', 'source': 'page_graphics',
                                        'page': page_number, 'term_index': term_index, 'bounds': [box],
-                                       'description': ('A later opaque filled rectangle overlaps text containing a supplied term.' if rectangular else
-                                                       'The bounding box of a later opaque filled path overlaps text containing a supplied term; the painted shape may not overlap it.'),
+                                       'rendered_pixel_change': True, 'rendered_occlusion': evidence,
+                                       'description': ('A later opaque filled rectangle suppresses rendered glyph pixels in a region containing a supplied term.' if rectangular else
+                                                       'A later filled path suppresses rendered glyph pixels in a matched region; the painted shape may not overlap every matched glyph.'),
                                        'action': 'Review whether text remains recoverable and whether the rectangle obscures it.'})
         except ValueError:
             # Off-page or degenerate objects do not establish an overlap.

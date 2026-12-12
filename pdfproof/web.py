@@ -38,7 +38,7 @@ def run_check(payload, output, *, validator=None, ocr=None, ocr_renderer=None,
     if not isinstance(checks, list) or not checks or any(x not in ('privacy', 'accessibility') for x in checks):
         raise RequestError('Select privacy, accessibility, or both.')
     scope, mode = payload.get('scope', 'full'), payload.get('match', 'exact')
-    if scope not in ('full', 'native-text') or mode not in ('exact', 'normalized'):
+    if scope not in ('full', 'native-text', 'pdfua-machine') or mode not in ('exact', 'normalized'):
         raise RequestError('Invalid scope or matching mode.')
     threshold = payload.get('fail_on', 'high')
     if threshold not in ('info', 'low', 'medium', 'high', 'critical'):
@@ -50,6 +50,8 @@ def run_check(payload, output, *, validator=None, ocr=None, ocr_renderer=None,
         raise RequestError('Terms require the privacy check.')
     if scope == 'native-text' and (set(checks) != {'privacy'} or not terms.strip()):
         raise RequestError('Native-text scope requires privacy only and supplied terms.')
+    if scope == 'pdfua-machine' and (set(checks) != {'accessibility'} or not validator or payload.get('baseline')):
+        raise RequestError('Machine-only scope requires accessibility only, configured veraPDF, and no baseline.')
     if payload.get('ocr') not in (None, False, True):
         raise RequestError('Invalid OCR selection.')
     if payload.get('ocr') and (not ocr or 'privacy' not in checks or scope != 'full' or not terms.strip()):

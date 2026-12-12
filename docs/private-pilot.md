@@ -84,11 +84,11 @@ The synthetic defective fixture returns 1; replace `defective.pdf` with `correct
 
 See the [public corpus audit](public-corpus-audit.md) for exact source revisions,
 commands, the distinction between known-term and robustness tests, and remaining
-unsupported cases. Local Tesseract/Poppler review can find possible supplied terms
+unsupported cases. Local Tesseract/PDFium (or optional Poppler) review can find possible supplied terms
 in rendered images; it remains incomplete and does not replace native inspection
 or human review. An OCR error must retain existing native findings and exit 2.
 
-The resolver now uses `tag-order-v6`. Baseline owners must re-review and regenerate
+The resolver now uses `tag-order-v7`. Baseline owners must re-review and regenerate
 older approvals before checking a candidate with them. Verified widget mapping
 does not establish correct keyboard tab order or screen-reader behavior.
 
@@ -119,13 +119,28 @@ from human and customer metrics.
 
 ### Nested replacement text validation
 
-Resolver `tag-order-v6` supports text-bearing `/ActualText` spans nested inside
+Resolver `tag-order-v7` supports text-bearing `/ActualText` spans nested inside
 a single MCID, preserving surrounding text and suppressing replaced glyphs.
-Empty replacement spans and nested external objects remain unresolved. Locations
+Whitespace replacement spans and selected image/Form content are supported; ambiguous multi-anchor replacements remain unresolved. Locations
 are page/MCID references, not inferred visible rectangles. Re-review approved
-baselines and regenerate their approval manifests; v5 approvals are rejected.
+baselines and regenerate their approval manifests; older resolver approvals are rejected.
 
 The pinned W3C PDF3 files in the public corpus were checked again: Word resolves
 19 blocks, OpenOffice resolves 62 blocks (previously unsupported), and the form
 example resolves 33 blocks. These are parser/self-comparison results, not a claim
 of screen-reader correctness or general PDF/UA conformance.
+
+
+## Current pilot verification extension
+
+The resolver is `tag-order-v7`: supported URI/named GoTo link annotation references are
+page-verified. Selected parent-MCID forms, replacement wrappers, artifacts and
+text/image/vector blocks map the observed licensed reference examples. After human review, regenerate older baseline approvals with
+`pdfproof approve-baseline approved.pdf --out approved-v7.json --confirm-approved`.
+OCR now defaults to the isolated bundled PDFium renderer; `--ocr-renderer` remains
+an optional Poppler override. English and Hindi best models can be provisioned
+with `python scripts/prepare_ocr.py --out .venv/ocr-best --languages eng+hin`.
+Use `--scope pdfua-machine --checks accessibility --verapdf /path/to/verapdf` for
+the declared machine-only gate; full scope still requires review.
+See [coverage and evidence](pilot-coverage-completion.md), then record actual
+participant observations in [the acceptance record](pilot-acceptance.md).

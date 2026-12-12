@@ -3,7 +3,7 @@ import re
 from collections import Counter
 
 EMAIL = re.compile(r'(?<![\w.+-])[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?![\w-])')
-PHONE = re.compile(r'(?<![\w\d])(?:\+\d{1,3}[ .-]?)?(?:\(\d{2,4}\)|\d{2,4})[ .-]\d{3,4}[ .-]\d{3,4}(?!\d)')
+PHONE = re.compile(r'(?<![\w\d])(?:\+[1-9]\d{7,14}|(?:\+\d{1,3}[ .-]?)?(?:\(\d{2,4}\)[ .-]?|\d{2,4}[ .-])\d{3,4}[ .-]\d{3,4})(?![\w\d])')
 
 
 class ContactDiscovery:
@@ -21,6 +21,11 @@ class ContactDiscovery:
                 if self.total > self.limit:
                     raise ValueError('contact discovery limit')
                 value = match.group()
+                if kind == 'email':
+                    local, domain = value.rsplit('@', 1)
+                    if (local.startswith('.') or local.endswith('.') or '..' in local or
+                            any(label.startswith('-') or label.endswith('-') for label in domain.split('.'))):
+                        continue
                 key = (kind, value.casefold() if kind == 'email' else ''.join(c for c in value if c.isdigit()))
                 if key not in self.identifiers:
                     self.identifiers[key] = len(self.identifiers) + 1

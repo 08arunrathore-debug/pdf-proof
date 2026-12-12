@@ -11,6 +11,8 @@ def block_reference(block):
     reference = {'page': block['page'], 'mcid': block['mcid']}
     if block.get('widget') is not None:
         reference['widget'] = block['widget']
+    if block.get('annotation') is not None:
+        reference['annotation'] = block['annotation']
     if block.get('stream') is not None:
         reference['stream'] = block['stream']
     return reference
@@ -24,7 +26,7 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
         if len(pdf.pages) > max_pages:
             raise ValueError('baseline page limit')
     before = tagged_sequence(baseline)
-    after = tagged_sequence(Path(candidate))
+    after = before if Path(candidate).resolve() == baseline.resolve() else tagged_sequence(Path(candidate))
     if not before or not after or len(before) > 10000 or len(after) > 10000:
         raise ValueError('empty or oversized reading order')
     # Only repeated content needs reference-assisted alignment. Unrelated
@@ -39,7 +41,8 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
 
         def align(blocks):
             return [(block['kind'], block['text'], block['page'], block['mcid'],
-                     tuple(block['stream']) if block.get('stream') else tuple(block['widget']) if block.get('widget') else None)
+                     tuple(block['stream']) if block.get('stream') else tuple(block['widget']) if block.get('widget')
+                     else tuple(block['annotation']) if block.get('annotation') else None)
                     if (block['kind'], block['text']) in repeated
                     else (block['kind'], block['text']) for block in blocks]
 

@@ -37,10 +37,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     check = sub.add_parser('check', help='inventory PDFs and record inspection coverage')
     check.add_argument('input', type=Path)
-    check.add_argument('--scope', choices=('full', 'native-text'), default='full', help='declared inspection scope')
+    check.add_argument('--scope', choices=('full', 'native-text', 'pdfua-machine'), default='full', help='declared inspection scope')
     check.add_argument('--checks', default='privacy,accessibility')
     check.add_argument('--ocr', type=Path, help='optional local Tesseract executable for rendered-page review')
-    check.add_argument('--ocr-renderer', type=Path, help='local pdftoppm executable (otherwise found on PATH)')
+    check.add_argument('--ocr-renderer', type=Path, help='optional local pdftoppm override (default: isolated bundled PDFium)')
     check.add_argument('--ocr-languages', default='eng', help='local Tesseract languages, e.g. eng+hin')
     check.add_argument('--ocr-data', type=Path, help='local tessdata directory; supports tessdata_best models')
     check.add_argument('--verapdf', type=Path, help='path to veraPDF 1.30.4 executable (PDF/UA-1)')
@@ -66,7 +66,7 @@ def main(argv=None):
         inspected = inspect_file(args.input, {'accessibility'}, baseline=args.input, timeout=args.timeout)
         if inspected.get('reading_order', {}).get('status') != 'compared' or not unchanged(args.input, inspected.get('sha256', '')):
             parser.exit(2, 'Baseline could not be inspected reliably; approval was not saved.\n')
-        manifest = {'schema_version': 1, 'resolver': 'tag-order-v6', 'sha256': inspected['sha256']}
+        manifest = {'schema_version': 1, 'resolver': 'tag-order-v7', 'sha256': inspected['sha256']}
         try:
             atomic_write(args.out, json.dumps(manifest, indent=2) + '\n')
         except OSError:
@@ -85,6 +85,8 @@ def main(argv=None):
         parser.error('no PDF files found')
     if args.scope == 'native-text' and (checks != {'privacy'} or not args.terms):
         parser.error('native-text scope requires privacy only and a terms file')
+    if args.scope == 'pdfua-machine' and (checks != {'accessibility'} or not args.verapdf or args.baseline):
+        parser.error('pdfua-machine scope requires accessibility only, veraPDF, and no baseline')
     if args.ocr and ('privacy' not in checks or args.scope == 'native-text'):
         parser.error('--ocr requires privacy in full scope')
     if args.ocr_renderer and not args.ocr:
@@ -130,7 +132,7 @@ def main(argv=None):
                 raise ValueError('approval too large')
             approval = json.loads(args.baseline_approval.read_text(encoding='utf-8'))
             approval_hash = approval['sha256']
-            if (approval.get('schema_version') != 1 or approval.get('resolver') != 'tag-order-v6'
+            if (approval.get('schema_version') != 1 or approval.get('resolver') != 'tag-order-v7'
                     or not isinstance(approval_hash, str) or len(approval_hash) != 64
                     or any(c not in '0123456789abcdef' for c in approval_hash)):
                 raise ValueError('invalid approval')
@@ -156,6 +158,17 @@ def main(argv=None):
             document['verapdf'] = status
             document['coverage']['accessibility']['stages']['verapdf'] = {'status': status['status'], 'reason': status.get('reason', 'machine_validation_completed')}
             document['findings'].extend(findings)
+        if args.scope == 'pdfua-machine':
+            coverage = document['coverage']['accessibility']
+            coverage['scope'] = 'pdfua1_machine_rules_only'
+            stages = coverage.setdefault('stages', {})
+            stages['reading_order'] = {'status': 'skipped', 'reason': 'outside_selected_scope'}
+            if 'error' in document:
+                stages['verapdf'] = {'status': 'failed', 'reason': document['error']}
+            required = stages['verapdf']
+            coverage['status'] = 'completed' if required['status'] == 'completed' else 'failed'
+            coverage['reason'] = ('pdfua1_machine_rules_completed' if coverage['status'] == 'completed'
+                                  else required['reason'])
     for path, document in zip(files, documents):
         if 'sha256' in document and not unchanged(path, document['sha256']):
             document['error'] = 'input_changed_or_unavailable'

@@ -21,11 +21,11 @@ The fixture generator rewrites the synthetic PDFs in `fixtures/`. The [manifest]
 ## Findings and limits
 
 - PDFium returns character bounds in PDF page coordinates for the simple, unrotated fixture. The rectangle is painted after the identifier; the test demonstrates extraction and a location within the rectangle, not general overlay detection or proof of visual coverage.
-- The structure probe resolves direct page references and integer MCIDs containing simple `Tj` text. The two columns in the fixture use a simple flat structure. It resolves selected nested structure elements, named properties, text arrays, simple replacement text, tagged images and explicit form-stream references. Nested MCIDs, ambiguous replacement text and forms invoked inside a marked block remain unsupported. It is not a complete parser and must not be used to claim accessibility coverage.
+- The structure probe resolves direct page references and integer MCIDs containing simple `Tj` text. The two columns in the fixture use a simple flat structure. It resolves selected nested structure elements, named properties, text arrays, simple replacement text, tagged images and explicit form-stream references. Nested MCIDs and ambiguous replacement text remain unsupported; selected form content can inherit its parent MCID. It is not a complete parser and must not be used to claim accessibility coverage.
 - Complex nested content references and additional extraction sources remain to be investigated. No PDF/UA conformance claim is made for these hand-built fixtures.
 - Phase 0 buyer interviews and human review require participants and have not been performed. The [public-source buyer research](docs/phase-zero-desk-research.md) records a conditional product decision and the unverified pilot gate.
 
-The coordinate spike in `spike/geometry.py` maps PDF user-space rectangles through a crop box and clockwise page rotation to normalized displayed coordinates. Tests compare all four rotations against actual PDFium-rendered pixels. This establishes the transform for simple page content; text extraction on more complex pages still needs integration and validation. A synthetic nested form XObject is explicitly rejected by the narrow structure probe; resolving nested content remains future work.
+The coordinate spike in `spike/geometry.py` maps PDF user-space rectangles through a crop box and clockwise page rotation to normalized displayed coordinates. Tests compare all four rotations against actual PDFium-rendered pixels. This establishes the transform for simple page content; text extraction on more complex pages still needs integration and validation. Selected nested form XObjects are resolved using explicit stream references or inherited parent MCIDs; reused or ambiguous mappings remain unresolved.
 
 ## Shared engine preview
 
@@ -33,15 +33,15 @@ After installation, run `pdfproof check fixtures/ --checks privacy --out report.
 
 The default full-scope preview marks requested modules partial (or failed when inventory fails), and returns exit code 2. An explicitly selected native-text-only workflow can complete within its narrower scope, as described below. Unrequested modules are skipped. Inventory presence does not imply that object contents were inspected. Limits are provisional and not measured pilot defaults; process separation is not a security sandbox or a memory limit. Some PDF streams are decompressed before decoded-size checks, so an input can consume substantially more memory than its file size. Folder inspection is nonrecursive.
 
-The privacy preview accepts `--terms terms.txt` with one case-sensitive exact term per UTF-8 line (up to 1 MiB and 1,000 distinct terms). It reports counts by page and term index without including term values. This checks native page text, document information strings, annotation contents, author, subject and supported rich text strings or XML streams, selected form values (including arrays and names), ActualText on reachable structure elements, document XMP text and attributes, and marked-content ActualText in page streams and nested form XObjects. Other metadata streams, other annotation and form fields, and image text are not yet covered. Supplied terms are also checked in link URI actions and bookmark titles or URI actions; other action types remain outside coverage. UTF-16/32 XML, document types and external entities are rejected; decoded metadata is limited to 8 MiB after decompression. Object traversal is bounded; an unresolved or over-limit object stage is marked failed while findings from independent source families and native text are retained where possible. An error within a family can still prevent later values in that family from being inspected. Failed inventory, contact discovery or overlay assessment stages are also reported without discarding independent findings. Privacy coverage therefore remains partial even if no match is found, and the exit status remains 2. Keep the terms file private and avoid putting sensitive values in input or output filenames.
+The privacy preview accepts `--terms terms.txt` with one case-sensitive exact term per UTF-8 line (up to 1 MiB and 1,000 distinct terms). It reports counts by page and term index without including term values. This checks native page text, document information strings, annotation contents, author, subject and supported rich text strings or XML streams, selected form values (including arrays and names), ActualText on reachable structure elements, catalog, page and invoked Form XObject XMP text and attributes, and marked-content ActualText in page streams and nested form XObjects. Other metadata streams, other annotation and form fields remain incomplete; optional OCR provides image-text review. Supplied terms are also checked in link URI actions, supported named GoTo/direct destinations and bookmark titles or URI actions; other action types remain outside coverage. UTF-16/32 XML, document types and external entities are rejected; decoded metadata is limited to 8 MiB after decompression. Object traversal is bounded; an unresolved or over-limit object stage is marked failed while findings from independent source families and native text are retained where possible. An error within a family can still prevent later values in that family from being inspected. Failed inventory, contact discovery or overlay assessment stages are also reported without discarding independent findings. Privacy coverage therefore remains partial even if no match is found, and the exit status remains 2. Keep the terms file private and avoid putting sensitive values in input or output filenames.
 
 Exact, case-sensitive matching is the default. `--match normalized` applies Unicode NFKC normalization, case folding, and collapses runs of Unicode whitespace to a single space (including trimming at both ends) before matching each supported source. Counts are non-overlapping occurrences in the normalized text. This can match text that differs from the supplied term; findings record the matching mode. For normalized page matches, source spans and bounding boxes are provided only when character indexing can be verified and the page has at most 1,000,000 extracted characters. Normalization across unsupported Unicode character boundaries fails closed. Spans can be overinclusive; unavailable locations are null.
 
 Privacy checks also discover recognizable email and phone patterns in native page text, even without a terms file. These are informational review items, not automatic privacy-policy blocks. Reports include page, count, pattern type, and a document-local occurrence group for repeated values; they do not include the values themselves. Matching is heuristic and does not cover every phone or email format, image text, or non-page fields. A 10,000-match per-document limit fails inspection if exceeded.
 
-Pass `--html report.html` alongside `--out report.json` for a self-contained offline HTML view of the same findings and coverage. Each file is replaced atomically, but the two replacements are not a transaction: an error writing the second file can leave the first updated. Reports display input paths, so do not include sensitive values in filenames. Screenshots and external resources are not included.
+Pass `--html report.html` alongside `--out report.json` for a self-contained offline HTML view of the same findings and coverage. Each file is replaced atomically, but the two replacements are not a transaction: an error writing the second file can leave the first updated. Reports display input paths with supplied terms masked; unrelated private path information can remain. Screenshots and external resources are not included.
 
-The inventory counts page link annotations and embedded-file references in name trees, catalog/page associated files and file-attachment annotations. Counts are references by source, so a file referenced in multiple places can be counted more than once. Full-scope known-term checks also inspect name-tree keys and selected file-specification filenames and descriptions; repeated references can produce repeated findings. Link URI actions are searched for supplied terms; other destination types, some attachment representations and embedded-file contents remain uninspected. Pages with no extractable native text are listed in JSON and HTML. In full-scope privacy checks, pages containing images are also flagged when native text is present; this marks native-text coverage partial because image content remains uninspected. If page-object inspection fails, the page is marked unresolved while extracted text findings are retained. Image detection does not prove that an image is visible or that the page is a scan. OCR is not implemented.
+The inventory counts page link annotations and embedded-file references in name trees, catalog/page associated files and file-attachment annotations. Counts are references by source, so a file referenced in multiple places can be counted more than once. Full-scope known-term checks also inspect name-tree keys and selected file-specification filenames and descriptions; repeated references can produce repeated findings. Link URI actions and supported named GoTo/direct destinations are searched for supplied terms; other destination types, some attachment representations and embedded-file contents remain uninspected. Pages with no extractable native text are listed in JSON and HTML. In full-scope privacy checks, pages containing images are also flagged when native text is present; this marks native-text coverage partial because image content remains uninspected. If page-object inspection fails, the page is marked unresolved while extracted text findings are retained. Image detection does not prove that an image is visible or that the page is a scan. Optional local OCR is available as described below; it remains review-only and incomplete.
 
 The accessibility preview reports a missing or empty document language and the absence of a structure-tree entry as document-level review findings. Presence alone does not establish that a language value or tag tree is valid. These are PDF Proof's own preliminary checks, not veraPDF rule results or PDF/UA validation; general reading-order comparison and accessibility coverage remain incomplete.
 
@@ -63,7 +63,15 @@ Optional machine validation: install veraPDF **1.30.4** separately, then supply 
 
 `--fail-on` sets the severity threshold for confirmed matches and veraPDF findings; review items remain for human decision. Results include per-stage coverage and a policy outcome. Incomplete required coverage takes precedence over blocking findings (exit 2); completed checks return 1 for blocking findings or 0 otherwise. Full-scope modules remain partial and return 2. The native-text-only workflow below can return 0 or 1 within its stated scope. Supplied terms in document paths are redacted using the selected matching mode; if a supplied term would still occur verbatim in either serialized report, both reports are withheld and the command returns 2.
 
-A limited overlay review detects opaque filled rectangular path objects of any color painted after text that overlaps a located exact or normalized match. For other filled paths, an overlapping bounding box produces a separate review item: the painted shape itself may not overlap the text. These observations require verified match bounds and do not determine final visual coverage, account for clipping or blending, or inspect nested form graphics. A path by itself is not a confirmed leak; the underlying term remains a separate confirmed finding.
+A bounded overlay review observes opaque filled paths painted after located term
+matches, including selected transformed nested forms. Four local render states
+measure suppression of overlapping text glyph pixels and exclude clipped or
+non-contributing paths. Reports include pixel counts/fraction, not screenshots or
+text. The test modifies object activation only in memory and restores it without
+saving the PDF. Resolution, candidate and traversal limits apply; images, patterns
+and arbitrary blending remain unsupported. An overlay observation is a review
+item, separate from the confirmed supplied-term finding. See the
+[current coverage matrix](docs/pilot-coverage-completion.md).
 
 ## Scoped native-text release gate
 
@@ -79,7 +87,7 @@ Exit 0 means no blocking match and completed coverage **only for native page tex
 |---|---|---|
 | Native page text / supplied terms | Required | Inspected |
 | Metadata, annotations, forms and replacement text | Skipped | Selected fields inspected; partial |
-| Image content / OCR | Not inspected; image-bearing pages incomplete | Not inspected |
+| Image content / OCR | Not inspected; image-bearing pages incomplete | Optional OCR; partial |
 | Reading order / veraPDF | Not requested | Optional; partial |
 | Embedded payloads / prior revisions | Outside scope | Outside scope |
 
@@ -94,8 +102,8 @@ jobs:
   scoped-pdf-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - run: python -m pip install .
@@ -108,7 +116,7 @@ Provisioning and protecting the terms file is the CI owner's responsibility. Do 
 The `real-verapdf` CI job downloads and checksum-verifies veraPDF 1.30.4 and the public corpus pass/fail fixtures before running the real validator test on Linux, Windows and macOS. It requires Java and network access during CI setup; PDF Proof does not download the validator during a scan. See the [corpus evidence](docs/verapdf-corpus-validation.md) for provenance and local results.
 
 
-Reading-order resolver `tag-order-v6` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v6.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v6.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
+Reading-order resolver `tag-order-v7` replaces earlier versions. After human review, reapprove each baseline with `pdfproof approve-baseline approved.pdf --out approved-v7.json --confirm-approved` and pass that manifest with `--baseline-approval approved-v7.json`; older manifests are rejected. Duplicate anchors are compared using page, MCID and (for form content) stream references only when those references match uniquely; a review finding warns that exporters can reassign them. Unrelated unique blocks can be edited while the duplicates retain matching references. Renumbered or otherwise ambiguous duplicates remain unresolved.
 
 ## Engineering case study
 
@@ -122,22 +130,22 @@ The [public corpus audit](docs/public-corpus-audit.md) describes the source-lock
 real validator checks, and unsupported cases. Downloads and detailed reports
 stay in the ignored `tests/public-corpus/` directory.
 
-Optional local rendered-page review requires Tesseract with English language data
-and Poppler's `pdftoppm`, installed before scanning:
+Optional local rendered-page review requires Tesseract and the selected local language models.
+PDFium renders pages in an isolated process by default; Poppler is an optional override:
 
 ```sh
-pdfproof check candidate.pdf --checks privacy --terms private-terms.txt --ocr /absolute/path/to/tesseract --ocr-renderer /absolute/path/to/pdftoppm --out review.json --html review.html
+pdfproof check candidate.pdf --checks privacy --terms private-terms.txt --ocr /absolute/path/to/tesseract --out review.json --html review.html
 ```
 
 OCR findings are review items; recognition can miss or misread content. It stays
 partial, covers at most 25 pages at a maximum dimension of 2,400 pixels, and has
 its own total time budget equal to `--timeout`. Full-scope exit status remains 2.
-Use explicit executable paths on Windows, macOS or Linux; this corpus run only
-verifies real OCR execution on Linux. OCR is not part of the native-text-only gate.
+Use explicit executable paths on Windows, macOS or Linux; real OCR integration is verified on Linux, Windows and Intel macOS
+with English/Hindi synthetic fixtures; see the [OS evidence](docs/pilot-os-ocr-results.json). OCR is not part of the native-text-only gate.
 
 The current reading-order resolver verifies selected tagged widget references;
 unsupported object references and ambiguous field/page mappings are reported.
-After human re-review, recreate old baseline approvals for `tag-order-v6`.
+After human re-review, recreate old baseline approvals for `tag-order-v7`.
 
 
 ## Local browser interface
@@ -152,7 +160,7 @@ The interface is included in the wheel and works without the repository checkout
 Use `--port 41309` to choose a port explicitly. To enable pinned PDF/UA-1 machine
 validation, add `--verapdf /path/to/verapdf` (version 1.30.4). Without it, the UI
 clearly reports machine validation as unavailable. Baseline upload alone is an
-experimental comparison; it does not approve a baseline. Supply an existing v5
+experimental comparison; it does not approve a baseline. Supply an existing v7
 approval manifest created by the CLI after human review to verify approval/hash.
 
 Each PDF is limited to 20 MiB in the browser interface. Requests run one at a time,
@@ -190,3 +198,12 @@ Use `--ocr-data /path/to/tessdata_best --ocr-languages eng+hin` with the local
 Tesseract executable. Explicit model setup, Windows/macOS/Linux installation,
 browser configuration, and the reviewed PDF/UA rule discrepancies are documented
 in [the validator and OCR review](docs/validator-and-ocr-review.md).
+
+### Machine-only accessibility gate
+
+`pdfproof check candidate.pdf --checks accessibility --scope pdfua-machine --verapdf /path/to/verapdf --out ua.json --html ua.html`
+returns 0 for completed clear machine checks, 1 for blocking machine findings,
+and 2 when the required stage fails or the input cannot be inspected. This scope
+excludes reading-order regression and human accessibility review; it is not a
+PDF/UA conformance certificate. The same scope is available in the configured UI.
+See [current coverage and verification](docs/pilot-coverage-completion.md).

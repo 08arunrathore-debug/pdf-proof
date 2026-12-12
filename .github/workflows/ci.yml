@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+# Avoid Homebrew's unrelated auto-update work delaying native dependency setup.
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+
 jobs:
   test:
     strategy:
@@ -22,16 +26,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      # pikepdf 10.18.3 publishes ARM-only macOS wheels. Intel needs libqpdf.
+      # Intel pikepdf needs libqpdf; build only that pinned library with runner tools.
       - name: Install macOS native PDF build dependencies
         if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          brew install qpdf
-          qpdf_prefix="$(brew --prefix qpdf)"
-          test -f "$qpdf_prefix/include/qpdf/Constants.h"
-          echo "CXXFLAGS=-I$qpdf_prefix/include" >> "$GITHUB_ENV"
-          echo "LDFLAGS=-L$qpdf_prefix/lib" >> "$GITHUB_ENV"
+        run: python scripts/prepare_macos_qpdf.py
       - name: Install test and build dependencies
         run: python -m pip install '.[test]' build
       - name: Run tests
@@ -57,19 +55,47 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # pikepdf 10.18.3 publishes ARM-only macOS wheels. Intel needs libqpdf.
+      # Intel pikepdf needs libqpdf; build only that pinned library with runner tools.
       - name: Install macOS native PDF build dependencies
         if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          brew install qpdf
-          qpdf_prefix="$(brew --prefix qpdf)"
-          test -f "$qpdf_prefix/include/qpdf/Constants.h"
-          echo "CXXFLAGS=-I$qpdf_prefix/include" >> "$GITHUB_ENV"
-          echo "LDFLAGS=-L$qpdf_prefix/lib" >> "$GITHUB_ENV"
+        run: python scripts/prepare_macos_qpdf.py
       - name: Install Python dependencies
         run: python -m pip install '.[test]'
       - name: Install pinned veraPDF and corpus fixtures
         run: python scripts/prepare_verapdf_ci.py
       - name: Validate public PDF/UA-1 fixtures
-        run: python -m pytest -q tests/test_verapdf.py::test_real_corpus_when_configured
+        run: python -m pytest -q tests/test_verapdf.py::test_real_corpus_when_configured tests/test_rowspan_diagnosis.py::test_real_rowspan_controls_when_configured
+
+      - name: Install Linux OCR engine
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - name: Install pinned prebuilt macOS OCR engine
+        if: runner.os == 'macOS'
+        id: macos-ocr
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-name: pdfproof-ocr
+          create-args: --channel conda-forge tesseract=5.5.3=hf76ddcb_0
+          init-shell: none
+          generate-run-shell: false
+          cache-environment: true
+          post-cleanup: all
+      - name: Select macOS OCR executable
+        if: runner.os == 'macOS'
+        env:
+          OCR_ENVIRONMENT: ${{ steps.macos-ocr.outputs.environment-path }}
+        shell: bash
+        run: |
+          tesseract_path="$OCR_ENVIRONMENT/bin/tesseract"
+          test -x "$tesseract_path"
+          "$tesseract_path" --version
+          echo "PDFPROOF_TESSERACT=$tesseract_path" >> "$GITHUB_ENV"
+      - name: Install Windows OCR engine
+        if: runner.os == 'Windows'
+        run: choco install tesseract --version=5.5.0.20241111 --no-progress -y
+      - name: Provision pinned OCR models
+        run: python scripts/prepare_ocr.py --out "${{ runner.temp }}/ocr-models" --languages eng+hin
+      - name: Verify real English and Hindi OCR
+        env:
+          PDFPROOF_OCR_DATA: ${{ runner.temp }}/ocr-models
+        run: python scripts/test_ocr_ci.py
