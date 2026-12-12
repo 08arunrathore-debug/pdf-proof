@@ -1,0 +1,14 @@
+{
+  "synthetic": true,
+  "text": [
+    "CONFIDENTIAL REPORT",
+    "Invoice 7294",
+    "contact@example.org"
+  ],
+  "image_sha256": "1718bc5eeba7d0c0f1ea2e08de461dd7608b86f410d9082bb63787ed4650b03c",
+  "font": "DejaVuSans.ttf",
+  "font_sha256": "b4c632e3cdf9acc7f28758fb5a323c8524d7fc6660d46904d9b6cbe2809c419c",
+  "font_license": "DejaVu/Bitstream Vera; font not redistributed",
+  "font_source": "https://dejavu-fonts.github.io/",
+  "rendering": "Pillow; 64px grayscale 1600x500; original authored synthetic fixture"
+}

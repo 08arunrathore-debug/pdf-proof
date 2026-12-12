@@ -113,6 +113,14 @@ def test_real_corpus_when_configured():
             assert 'PDF/UA-1' in text and 'completed' in text
             for rule, _ in expected:
                 assert rule in text
+            scoped = subprocess.run([
+                sys.executable, '-m', 'pdfproof.cli', 'check', str(path),
+                '--checks', 'accessibility', '--scope', 'pdfua-machine', '--verapdf', executable,
+                '--out', str(report), '--html', str(html)], capture_output=True, check=False)
+            assert scoped.returncode == (1 if expected else 0)
+            scoped_doc = json.loads(report.read_text())['documents'][0]
+            assert scoped_doc['coverage']['accessibility']['status'] == 'completed'
+            assert scoped_doc['coverage']['accessibility']['scope'] == 'pdfua1_machine_rules_only'
 
 
 @pytest.mark.parametrize('compliant,exit_code', [('true', 1), ('false', 0)])
@@ -137,3 +145,33 @@ def test_validator_exit_must_agree_with_report(monkeypatch, tmp_path, compliant,
 def test_failed_rule_requires_positive_count():
     with pytest.raises(ValueError):
         parse_report(sample().replace(b'failedChecks="2"', b'failedChecks="0"'))
+
+
+@pytest.mark.parametrize('status,blocked,expected_exit', [
+    ('completed', False, 0), ('completed', True, 1),
+    ('failed', False, 2), ('failed', True, 2),
+])
+def test_machine_only_gate_uses_required_validator_stage(tmp_path, monkeypatch, status, blocked, expected_exit):
+    import json
+    from pdfproof.cli import main
+    from spike.fixtures import generate
+    generate(tmp_path)
+    findings = parse_report(sample()) if blocked else []
+    stage = {'status': status}
+    if status == 'failed':
+        stage['reason'] = 'validator_timeout'
+    monkeypatch.setattr('pdfproof.cli.validate', lambda *args: (stage, findings))
+    report, html = tmp_path / 'machine.json', tmp_path / 'machine.html'
+    result = main(['check', str(tmp_path / 'corrected.pdf'), '--checks', 'accessibility',
+        '--scope', 'pdfua-machine', '--verapdf', str(tmp_path / 'validator'),
+        '--out', str(report), '--html', str(html)])
+    assert result == expected_exit
+    data = json.loads(report.read_text())
+    doc = data['documents'][0]
+    assert doc['coverage']['privacy']['status'] == 'skipped'
+    coverage = doc['coverage']['accessibility']
+    assert coverage['scope'] == 'pdfua1_machine_rules_only'
+    assert coverage['status'] == ('completed' if status == 'completed' else 'failed')
+    assert coverage['stages']['reading_order']['reason'] == 'outside_selected_scope'
+    assert bool(doc['findings']) == blocked
+    assert 'pdfua1_machine_rules_only' in html.read_text()

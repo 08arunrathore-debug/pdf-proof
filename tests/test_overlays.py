@@ -86,3 +86,90 @@ def test_curved_path_reports_bounding_box_only(tmp_path, path_command, expected)
         assert 'may not overlap' in findings[0]['description']
         assert SECRET not in str(findings)
     text.close(); page.close(); pdf.close()
+
+
+@pytest.mark.parametrize('graphics', [
+    b'q 0 0 1 1 re W n 0 0 0 rg 70 635 150 18 re f Q',
+    b'/GS gs 1 1 1 rg 70 635 150 18 re f',
+])
+def test_clipped_or_noncontributing_blend_is_not_reported(tmp_path, graphics):
+    import hashlib
+    generate(tmp_path)
+    source = tmp_path / 'clipped.pdf'
+    with pikepdf.open(tmp_path / 'defective.pdf') as pdf:
+        page = pdf.pages[0]
+        page.obj.Resources.ExtGState = pikepdf.Dictionary(GS=pikepdf.Dictionary(BM=pikepdf.Name.Multiply))
+        page.obj.Contents = pdf.make_stream(
+            b'BT /F1 12 Tf 72 640 Td (SYNTHETIC-ID-4826) Tj ET ' + graphics)
+        pdf.save(source)
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+    with pdfium.PdfDocument(source) as pdf:
+        page = pdf[0]
+        text = page.get_textpage()
+        bounds = exact_locations(page, text, SECRET, 1)
+        assert bounds
+        assert not observe(page, [{'source': 'page_text', 'match_mode': 'exact',
+                                   'term_index': 1, 'bounds': bounds}], 1)
+        text.close(); page.close()
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before
+
+
+@pytest.mark.parametrize('inside', [False, True])
+@pytest.mark.parametrize('rotation', [0, 90, 180, 270])
+def test_transformed_nested_form_locations_and_overlay(tmp_path, inside, rotation):
+    import hashlib
+    generate(tmp_path)
+    source = tmp_path / 'nested.pdf'
+    with pikepdf.open(tmp_path / 'defective.pdf') as pdf:
+        page = pdf.pages[0]
+        child = pdf.make_stream(b'BT /F1 12 Tf 10 20 Td (SYNTHETIC-ID-4826) Tj ET ' +
+                               (b'0 0 0 rg 8 15 150 18 re f' if inside else b''))
+        child.Type, child.Subtype = pikepdf.Name.XObject, pikepdf.Name.Form
+        child.BBox = pikepdf.Array([0, 0, 200, 100])
+        child.Resources = pikepdf.Dictionary(Font=page.obj.Resources.Font)
+        page.obj.Resources.XObject = pikepdf.Dictionary(Fm=child)
+        page.obj.Rotate = rotation
+        page.obj.Contents = pdf.make_stream(b'q 2 0 0 2 100 200 cm /Fm Do Q ' +
+                                           (b'' if inside else b'0 0 0 rg 116 230 300 36 re f'))
+        pdf.save(source)
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+    with pdfium.PdfDocument(source) as pdf:
+        page = pdf[0]; text = page.get_textpage()
+        bounds = exact_locations(page, text, SECRET, 1)
+        assert bounds
+        if rotation == 0:
+            assert bounds[0][0] == pytest.approx(120 / 612, abs=.01)
+        original = page.render(scale=.5)
+        pixels = bytes(original.buffer); original.close()
+        findings = observe(page, [{'source': 'page_text', 'match_mode': 'exact',
+                                   'term_index': 1, 'bounds': bounds}], 1)
+        assert len(findings) == 1 and findings[0]['rendered_pixel_change'] is True
+        assert findings[0]['rendered_occlusion']['suppressed_fraction'] == 1
+        assert findings[0]['rendered_occlusion']['reference_glyph_pixels'] > 0
+        restored = page.render(scale=.5)
+        assert bytes(restored.buffer) == pixels
+        restored.close(); text.close(); page.close()
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before
+
+
+def test_render_failure_restores_in_memory_objects(tmp_path):
+    generate(tmp_path)
+    with pdfium.PdfDocument(tmp_path / 'defective.pdf') as pdf:
+        page = pdf[0]; text = page.get_textpage()
+        bounds = exact_locations(page, text, SECRET, 1)
+        original_render = page.render
+        bitmap = original_render(scale=.5); original = bytes(bitmap.buffer); bitmap.close()
+        calls = 0
+        def failing_render(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                raise RuntimeError('synthetic render failure')
+            return original_render(*args, **kwargs)
+        page.render = failing_render
+        with pytest.raises(RuntimeError, match='synthetic render failure'):
+            observe(page, [{'source': 'page_text', 'match_mode': 'exact', 'term_index': 1, 'bounds': bounds}], 1)
+        page.render = original_render
+        bitmap = page.render(scale=.5)
+        assert bytes(bitmap.buffer) == original
+        bitmap.close(); text.close(); page.close()

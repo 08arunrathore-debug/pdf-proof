@@ -1,0 +1,14 @@
+{
+  "synthetic": true,
+  "text": [
+    "भारत सरकार",
+    "नाम पता",
+    "गोपनीय जानकारी"
+  ],
+  "image_sha256": "233d523761640c249c0f92464c1446c50e31d94d23c47229a1a9882739887c2e",
+  "font": "NotoSansDevanagari-Regular.ttf",
+  "font_sha256": "79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f",
+  "font_license": "OFL-1.1; font not redistributed; only synthetic rendered output",
+  "font_source": "https://github.com/notofonts/devanagari",
+  "rendering": "Pillow with libraqm; 72px, grayscale, 1600x500; original authored synthetic fixture"
+}

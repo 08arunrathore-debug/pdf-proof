@@ -60,6 +60,9 @@ for kind, digest in CORPUS.items():
     path = f'PDF_UA-1/7.2 Text/{name}'
     url = f'https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/{REVISION}/{quote(path)}'
     download(url, digest, work / f'pdfproof-verapdf-{kind}.pdf')
+download(f'https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/{REVISION}/PDF_UA-1/7.2%20Text/7.2-t41-fail-a.pdf',
+         'f2080431e5e620790cf3a4c0fcbd3c578e2df515aa217c89b16d6eb5f91b4c54',
+         work / 'pdfproof-verapdf-rowspan.pdf')
 env_file = os.environ.get('GITHUB_ENV')
 if not env_file:
     raise RuntimeError('GITHUB_ENV is required')

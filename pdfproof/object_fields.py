@@ -152,6 +152,11 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
             uri = action.get('/URI')
             if isinstance(uri, pikepdf.String):
                 yield ('link_uri', page_number, str(uri))
+        if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.GoTo:
+            yield from value_strings(action.get('/D'), 'link_destination', page_number)
+        if annotation.get('/Dest') is not None:
+            yield from value_strings(annotation.get('/Dest'), 'link_destination', page_number)
+
 
     def page_link_uris(page, page_number):
         for annotation in page.obj.get('/Annots', []):
@@ -197,9 +202,8 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
             yield from outline(outlines['/First'])
         visited.clear()
 
-    def xmp():
+    def metadata_values(metadata, page_number=None):
         nonlocal nodes
-        metadata = pdf.Root.get('/Metadata')
         if metadata is not None:
             data = metadata.read_bytes()
             root = safe_xml(data)
@@ -209,7 +213,12 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
                     raise ValueError('object traversal limit')
                 for value in (element.text, element.tail, *element.attrib.values()):
                     if value:
-                        yield ('xmp_metadata', None, value)
+                        yield ('xmp_metadata', page_number, value)
+
+    def xmp():
+        yield from isolated(metadata_values(pdf.Root.get('/Metadata')))
+        for page_number, page in enumerate(pdf.pages, 1):
+            yield from isolated(metadata_values(page.obj.get('/Metadata'), page_number))
 
     def marked_content(stream, resources, page_number, ancestors, depth=0):
         nonlocal nodes
@@ -241,6 +250,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
                     identity = obj.objgen
                     if identity in ancestors:
                         raise ValueError('cyclic form reference')
+                    yield from isolated(metadata_values(obj.get('/Metadata'), page_number))
                     yield from marked_content(obj, obj.get('/Resources', resources), page_number,
                                               ancestors | {identity}, depth + 1)
 

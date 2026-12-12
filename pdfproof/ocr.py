@@ -5,7 +5,7 @@ Tesseract are explicit local executables; neither is installed automatically.
 """
 from pathlib import Path
 import re
-import shutil
+import sys
 import subprocess
 import tempfile
 import time
@@ -25,9 +25,6 @@ def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeo
         data_dir = Path(data_dir).resolve()
         if not all((data_dir / (lang + '.traineddata')).is_file() for lang in languages.split('+')):
             return {'status': 'failed', 'reason': 'ocr_language_data_unavailable'}, findings
-    renderer = renderer or shutil.which('pdftoppm')
-    if not renderer:
-        return {'status': 'failed', 'reason': 'ocr_renderer_unavailable'}, findings
     if not terms:
         return {'status': 'skipped', 'reason': 'no_terms_supplied'}, findings
     deadline = time.monotonic() + timeout
@@ -41,9 +38,14 @@ def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeo
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired('ocr', timeout)
+                image = prefix.with_suffix('.pgm')
+                command = ([str(renderer), '-f', str(page), '-l', str(page), '-singlefile',
+                            '-scale-to', '2400', '-gray', str(Path(path).resolve()), str(prefix)]
+                           if renderer is not None else
+                           [sys.executable, '-m', 'pdfproof.ocr_render', str(Path(path).resolve()),
+                            str(page), str(image)])
                 rendered = subprocess.run(
-                    [str(renderer), '-f', str(page), '-l', str(page), '-singlefile',
-                     '-scale-to', '2400', '-gray', str(Path(path).resolve()), str(prefix)],
+                    command,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     timeout=remaining, check=False)
                 image = prefix.with_suffix('.pgm')

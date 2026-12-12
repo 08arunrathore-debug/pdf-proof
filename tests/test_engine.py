@@ -859,3 +859,25 @@ def test_link_and_bookmark_values_are_checked_without_exposing_terms(tmp_path):
     findings = json.loads(text)['documents'][0]['findings']
     for source, index in [('link_uri', 1), ('bookmark_title', 2), ('bookmark_uri', 3)]:
         assert any(f['source'] == source and f['term_index'] == index for f in findings)
+
+
+def test_page_and_nested_form_xmp_are_inspected_and_masked(tmp_path):
+    import pikepdf
+    import json
+    from pdfproof.engine import inspect_file
+    secret = 'SYNTHETIC-NESTED-XMP-3862'
+    source = tmp_path / 'metadata.pdf'
+    pdf = pikepdf.Pdf.new(); page = pdf.add_blank_page()
+    xml = ('<metadata><value>' + secret + '</value></metadata>').encode()
+    page.obj.Metadata = pdf.make_stream(xml)
+    form = pdf.make_stream(b'')
+    form.Type, form.Subtype = pikepdf.Name.XObject, pikepdf.Name.Form
+    form.BBox = pikepdf.Array([0, 0, 10, 10]); form.Metadata = pdf.make_stream(xml)
+    page.obj.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Fm=form))
+    page.obj.Contents = pdf.make_stream(b'/Fm Do')
+    pdf.save(source); pdf.close()
+    result = inspect_file(source, {'privacy'}, terms=[secret])
+    findings = [f for f in result['findings'] if f.get('source') == 'xmp_metadata']
+    assert sum(f['count'] for f in findings) == 2
+    assert all(f['page'] == 1 and not f.get('bounds') for f in findings)
+    assert secret not in json.dumps(result)

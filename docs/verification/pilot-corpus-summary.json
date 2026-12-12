@@ -1,0 +1,42 @@
+{
+  "runtime_source_commit": "c995b23a9696e66d3b06b25bed019c91cc92d66c",
+  "wheel_sha256": "1919e6b5c6afaac81e1c58a1ac416ad153c819c8ed7c9ddcae64bb3296d4092b",
+  "entries": 3042,
+  "unique_sha256": 2995,
+  "executions": {
+    "completed": 3042
+  },
+  "exit_codes": {
+    "2": 3042
+  },
+  "inspection_error_counts": {
+    "encrypted_or_password_required": 1,
+    "page_count_limit": 1
+  },
+  "reading_order": {
+    "unresolved_tag_mapping": 2441,
+    "ambiguous_replacement_text": 10,
+    "compared": 543,
+    "null": 2,
+    "unsupported_object_reference": 44,
+    "repeated_marked_content": 2
+  },
+  "labelled_documents": 60,
+  "expected_term_document_pairs": 207,
+  "missing_term_document_pairs": 0,
+  "sources": {
+    "Amsozzer1/tb3-pdf-redactor": 77,
+    "Existing local test PDFs": 9,
+    "StabRise/pdf-redaction-api": 12,
+    "W3C/PDF3": 3,
+    "freelawproject/x-ray": 27,
+    "pdf-association/pdf20examples": 7,
+    "pdf-tools/smart-redact-samples": 1,
+    "veraPDF/veraPDF-corpus": 2906
+  },
+  "validator_stages": {
+    "completed": 297
+  },
+  "scope_note": "Full-scope exit 2 is incomplete coverage; completed execution and self-comparison are not accuracy or human accessibility agreement.",
+  "tb3_ocr_completed_with_partial_coverage": 77
+}

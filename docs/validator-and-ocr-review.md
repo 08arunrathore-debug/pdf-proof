@@ -56,15 +56,17 @@ PaddleOCR is a free Apache-2.0 alternative with broader document-processing
 pipelines; it is not integrated or benchmarked here, so its advertised results
 are not presented as PDF Proof accuracy.
 
-Install the local renderer and engine, then explicitly download verified models:
+The installed Python package includes the isolated PDFium renderer. Install
+Tesseract, then explicitly download verified models (Poppler is an optional
+`--ocr-renderer` override):
 
 ```sh
 # Debian/Ubuntu
-sudo apt-get install tesseract-ocr poppler-utils
+sudo apt-get install tesseract-ocr
 # macOS (Homebrew)
-brew install tesseract poppler
+brew install tesseract
 # Windows (Scoop, after installing Scoop)
-scoop install tesseract poppler
+scoop install tesseract
 
 # From the PDF Proof repository, with its Python environment active:
 python -m pip install .
@@ -76,17 +78,17 @@ The setup command downloads only English and/or Hindi selected from the pinned
 to overwrite an existing different model. It runs only when explicitly invoked.
 For another language, provision its Tesseract LSTM model separately and pass its
 local directory and language code; that model has not been validated by this lock.
-On Windows use paths to `tesseract.exe` and `pdftoppm.exe`; on macOS/Linux use the
+On Windows use the path to `tesseract.exe`; on macOS/Linux use the
 installed executable paths. Find them with `where.exe` or `command -v`.
 
 ```sh
 pdfproof check candidate.pdf --checks privacy --terms private-terms.txt \
-  --ocr /absolute/path/to/tesseract --ocr-renderer /absolute/path/to/pdftoppm \
+  --ocr /absolute/path/to/tesseract \
   --ocr-data .venv/ocr-best --ocr-languages eng+hin \
   --out report.json --html report.html
 
 pdfproof-web --port 0 --ocr /absolute/path/to/tesseract \
-  --ocr-renderer /absolute/path/to/pdftoppm --ocr-data .venv/ocr-best \
+  --ocr-data .venv/ocr-best \
   --ocr-languages eng+hin
 ```
 
@@ -102,7 +104,7 @@ Best models can take longer and hit the time budget; set an appropriate CLI
 `--timeout` after measuring your inputs. OCR can misread text and cannot recover
 pixels hidden by an opaque overlay. It does not validate PDF/UA or detect faces.
 
-## Best-model verification results
+## Earlier best-model verification results
 
 The [recorded OCR results](best-ocr-results.json) identify the exact tested wheel,
 model revision/hash and environment. The installed CLI completed all 77 TB3
@@ -118,9 +120,10 @@ Real synthetic image-only tests also passed using English best models and using
 `eng+hin` together. The latter checks multilingual engine/model execution on
 English text, not Hindi recognition accuracy. The configured browser adapter
 produced masked JSON/HTML with partial OCR coverage, and a keyboard-driven browser
-submission completed successfully. Cross-platform real OCR execution remains
-unverified by this Linux run; the wrappers and argument handling use portable
-subprocess APIs.
+submission completed successfully. That earlier run covered Linux only. Subsequent real English and Hindi fixtures
+now pass on Linux, Windows and Intel macOS, including the configured browser
+adapter; see the [OS versions and measurements](pilot-os-ocr-results.json).
+Those synthetic images do not establish real-world accuracy.
 
 ## Real validator recheck outcome
 
@@ -141,3 +144,7 @@ focused suites passed **36 tests**. The separate real `eng+hin` image-only test
 passed. The wheel rebuilt successfully and passed clean-environment installation
 and installed privacy/accessibility CLI smoke checks. Compile and diff checks
 also passed. Tests are not a general accuracy or conformance percentage.
+
+Current resolver/reference and full-suite evidence is recorded in the
+[pilot coverage extension](pilot-coverage-completion.md); the counts above identify
+the earlier validator-specific audit, not the latest complete test suite.

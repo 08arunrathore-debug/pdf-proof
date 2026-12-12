@@ -196,3 +196,44 @@ def test_model_setup_preserves_existing_file_and_rejects_bad_download(tmp_path, 
     with pytest.raises(ValueError, match='integrity'):
         provision(model, tmp_path)
     assert not target.exists()
+
+
+def test_real_hindi_image_only_pdf(tmp_path):
+    import os
+    import hashlib
+    import sys
+    import pikepdf
+    from PIL import Image
+    executable = os.environ.get('PDFPROOF_TESSERACT')
+    data = os.environ.get('PDFPROOF_OCR_DATA')
+    if not executable or not data:
+        pytest.skip('configure real Tesseract and Hindi best-model data')
+    fixture = Path('tests/fixtures/ocr-hindi.png')
+    truth = json.loads(fixture.with_suffix('.json').read_text(encoding='utf-8'))
+    assert hashlib.sha256(fixture.read_bytes()).hexdigest() == truth['image_sha256']
+    with Image.open(fixture) as original:
+        pixels = original.convert('L')
+    pdf = pikepdf.Pdf.new(); page = pdf.add_blank_page(page_size=(800, 250))
+    image = pdf.make_stream(pixels.tobytes())
+    image.Type, image.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+    image.Width, image.Height = pixels.size
+    image.ColorSpace, image.BitsPerComponent = pikepdf.Name.DeviceGray, 8
+    page.obj.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Im=image))
+    page.obj.Contents = pdf.make_stream(b'q 800 0 0 250 0 0 cm /Im Do Q')
+    source = tmp_path / 'hindi.pdf'; pdf.save(source); pdf.close()
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('\n'.join(truth['text'] + ['असलीनहीं']), encoding='utf-8')
+    report, html = tmp_path / 'report.json', tmp_path / 'report.html'
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(source),
+        '--checks', 'privacy', '--terms', str(terms), '--ocr', executable,
+        '--ocr-data', data, '--ocr-languages', 'hin', '--out', str(report), '--html', str(html)],
+        capture_output=True)
+    assert result.returncode == 2
+    document = json.loads(report.read_text())['documents'][0]
+    observations = [f for f in document['findings'] if f['rule_id'] == 'PRIV-OCR-001']
+    assert {f['term_index']: f['count'] for f in observations} == {1: 1, 2: 1, 3: 1}
+    assert not any(f['source'] == 'page_text' for f in document['findings'])
+    for term in truth['text']:
+        assert term not in report.read_text() + html.read_text() + result.stderr.decode()
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before

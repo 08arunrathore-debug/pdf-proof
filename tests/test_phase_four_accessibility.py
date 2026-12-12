@@ -140,3 +140,108 @@ def test_nested_replacement_external_object_remains_unresolved(tmp_path):
         pdf.save(source)
     with pytest.raises(ValueError, match='unsupported replacement text'):
         tagged_sequence(source)
+
+
+def test_uri_link_objr_is_page_verified_and_evidence_is_masked(tmp_path):
+    from spike.inspect import tagged_sequence
+    from pdfproof.order import compare_order
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page()
+    link = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Annot,
+        Subtype=pikepdf.Name.Link, Rect=pikepdf.Array([10, 20, 90, 40]),
+        A=pikepdf.Dictionary(S=pikepdf.Name.URI, URI=pikepdf.String('https://example.invalid/SYNTHETIC-PRIVATE'))))
+    page.obj.Annots = pikepdf.Array([link])
+    pdf.Root.StructTreeRoot = pikepdf.Dictionary(K=pikepdf.Array([
+        pikepdf.Dictionary(Type=pikepdf.Name.OBJR, Obj=link, Pg=page.obj)]))
+    source = tmp_path / 'uri.pdf'; pdf.save(source)
+    assert tagged_sequence(source)[0]['kind'] == 'link'
+    changes, refs, classification, _ = compare_order(source, source, max_bytes=1000000, max_pages=10)
+    assert not changes and classification == 'unchanged'
+    assert refs[0]['page'] == 1 and refs[0]['annotation']
+    assert 'SYNTHETIC-PRIVATE' not in json.dumps(refs)
+    other = pdf.add_blank_page()
+    other.obj.Annots = pikepdf.Array([link])
+    pdf.save(source)
+    with pytest.raises(ValueError, match='unresolved annotation page mapping'):
+        tagged_sequence(source)
+    pdf.close()
+
+
+@pytest.mark.parametrize('mode', ['artifact', 'single', 'multiple'])
+def test_replacement_wrapper_maps_only_unambiguous_tagged_content(tmp_path, mode):
+    from spike.inspect import tagged_sequence
+    generate(tmp_path)
+    source = tmp_path / 'wrapper.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        if mode == 'artifact':
+            contents = (b'/Artifact BMC /Span <</ActualText (PRIVATE ARTIFACT)>> BDC '
+                        b'(glyphs) Tj EMC EMC /P <</MCID 0>> BDC (logical) Tj EMC')
+        elif mode == 'single':
+            contents = (b'/Span <</ActualText (logical)>> BDC /P <</MCID 0>> BDC '
+                        b'(glyphs) Tj EMC EMC')
+        else:
+            contents = (b'/Span <</ActualText (ambiguous)>> BDC /P <</MCID 0>> BDC '
+                        b'(one) Tj EMC /P <</MCID 1>> BDC (two) Tj EMC EMC')
+        pdf.pages[0].obj.Contents = pdf.make_stream(contents)
+        pdf.Root.StructTreeRoot.K = pikepdf.Dictionary(Type=pikepdf.Name.StructElem,
+            S=pikepdf.Name.P, Pg=pdf.pages[0].obj, K=0)
+        pdf.save(source)
+    if mode == 'multiple':
+        with pytest.raises(ValueError, match='unresolved replacement text mapping'):
+            tagged_sequence(source)
+    else:
+        sequence = tagged_sequence(source)
+        assert len(sequence) == 1 and sequence[0]['text'] == 'logical'
+
+
+def test_mixed_image_text_block_is_ordered_without_exporting_content(tmp_path):
+    from spike.inspect import tagged_sequence
+    from pdfproof.order import compare_order
+    pdf = pikepdf.Pdf.new(); page = pdf.add_blank_page()
+    image = pdf.make_stream(b'\x00\x00\x00')
+    image.Type, image.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+    image.Width, image.Height = 1, 1
+    image.BitsPerComponent, image.ColorSpace = 8, pikepdf.Name.DeviceRGB
+    page.obj.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Im=image))
+    page.obj.Contents = pdf.make_stream(b'/P <</MCID 0>> BDC /Im Do (PRIVATE-CAPTION) Tj EMC')
+    pdf.Root.StructTreeRoot = pikepdf.Dictionary(K=pikepdf.Dictionary(Type=pikepdf.Name.StructElem,
+        S=pikepdf.Name.P, Pg=page.obj, K=0))
+    source = tmp_path / 'mixed.pdf'; pdf.save(source); pdf.close()
+    sequence = tagged_sequence(source)
+    assert sequence[0]['kind'] == 'mixed'
+    pieces = json.loads(sequence[0]['text'])
+    assert [piece[0] for piece in pieces] == ['image', 'text']
+    changes, refs, classification, _ = compare_order(source, source, max_bytes=1000000, max_pages=10)
+    assert not changes and classification == 'unchanged'
+    assert 'PRIVATE-CAPTION' not in json.dumps(refs)
+
+
+def test_vector_only_block_has_bounded_fingerprint(tmp_path):
+    from spike.inspect import tagged_sequence
+    from pdfproof.order import compare_order
+    pdf = pikepdf.Pdf.new(); page = pdf.add_blank_page()
+    page.obj.Contents = pdf.make_stream(b'/Figure <</MCID 0>> BDC 10 10 50 50 re f EMC /P <</MCID 1>> BDC q Q EMC')
+    pdf.Root.StructTreeRoot = pikepdf.Dictionary(K=pikepdf.Dictionary(Type=pikepdf.Name.StructElem,
+        S=pikepdf.Name.Figure, Pg=page.obj, K=pikepdf.Array([0, 1])))
+    source = tmp_path / 'vector.pdf'; pdf.save(source); pdf.close()
+    sequence = tagged_sequence(source)
+    assert len(sequence) == 1 and sequence[0]['kind'] == 'graphic'
+    assert len(sequence[0]['text']) == 64 and sequence[0]['mcid'] == 0
+    assert compare_order(source, source, max_bytes=1000000, max_pages=10)[2] == 'unchanged'
+    with pytest.raises(ValueError, match='content limit'):
+        tagged_sequence(source, max_operators=2)
+
+
+def test_named_internal_link_keeps_destination_out_of_evidence(tmp_path):
+    from spike.inspect import tagged_sequence
+    from pdfproof.order import compare_order
+    pdf = pikepdf.Pdf.new(); page = pdf.add_blank_page()
+    link = pdf.make_indirect(pikepdf.Dictionary(Subtype=pikepdf.Name.Link,
+        Rect=pikepdf.Array([0, 0, 100, 20]),
+        A=pikepdf.Dictionary(S=pikepdf.Name.GoTo, D=pikepdf.String('PRIVATE-DESTINATION'))))
+    page.obj.Annots = pikepdf.Array([link])
+    pdf.Root.StructTreeRoot = pikepdf.Dictionary(K=pikepdf.Dictionary(Type=pikepdf.Name.OBJR, Obj=link, Pg=page.obj))
+    source = tmp_path / 'destination.pdf'; pdf.save(source); pdf.close()
+    assert tagged_sequence(source)[0]['kind'] == 'link'
+    refs = compare_order(source, source, max_bytes=1000000, max_pages=10)[1]
+    assert 'PRIVATE-DESTINATION' not in json.dumps(refs)
