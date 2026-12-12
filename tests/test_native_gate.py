@@ -28,7 +28,8 @@ def image_pdf(path, *, mixed=False):
 
 
 @pytest.mark.parametrize(('kind', 'expected'), [('clean', 0), ('leak', 1), ('invalid', 2), ('image', 2), ('mixed', 2), ('batch', 2)])
-def test_installed_cli_native_scope(kind, expected, tmp_path):
+@pytest.mark.parametrize('interface', ['scope', 'profile'])
+def test_installed_cli_native_scope(kind, expected, interface, tmp_path):
     # The fixture files are synthetic. Tests are invoked through the installed entry point.
     generate(tmp_path / 'fixtures')
     root = tmp_path / 'inputs'; root.mkdir()
@@ -43,10 +44,25 @@ def test_installed_cli_native_scope(kind, expected, tmp_path):
     terms = tmp_path / 'terms.txt'; terms.write_text('SYNTHETIC-ID-4826', encoding='utf-8')
     output = tmp_path / 'out.json'; html = tmp_path / 'out.html'
     script = shutil.which('pdfproof') or str(Path(sys.executable).parent / ('pdfproof.exe' if os.name == 'nt' else 'pdfproof'))
-    result = subprocess.run([script, 'check', str(root), '--scope', 'native-text',
+    result = subprocess.run([script, 'check', str(root), f'--{interface}', 'native-text',
                              '--checks', 'privacy', '--terms', str(terms), '--out', str(output), '--html', str(html)], capture_output=True)
     assert result.returncode == expected
     report = json.loads(output.read_text(encoding='utf-8'))
+    assert report['schema_version'] == ('0.2' if interface == 'profile' else '0.1')
+    if interface == 'profile':
+        assert all(d['inspection']['profile'] == 'native-text' for d in report['documents'])
+        if kind == 'clean':
+            stage = report['documents'][0]['inspection']['stages'][0]
+            assert stage['duration_reason'] == 'measured'
+            assert stage['duration_seconds'] >= 0
+    elif kind == 'clean':
+        reference_path = Path(__file__).resolve().parents[1] / 'docs' / 'sample-native-text.json'
+        reference = json.loads(reference_path.read_text(encoding='utf-8'))
+        actual = json.loads(json.dumps(report))
+        for field in ('file', 'sha256'):
+            actual['documents'][0][field] = reference['documents'][0][field]
+        assert actual == reference
+    assert all('stage_timings' not in d for d in report['documents'])
     assert report['policy']['status'] == {0: 'passed', 1: 'blocked', 2: 'incomplete'}[expected]
     assert report['policy']['status'] in html.read_text(encoding='utf-8')
     assert all(d['coverage']['privacy'].get('scope') == 'known_terms_in_native_page_text' for d in report['documents'])

@@ -1,0 +1,42 @@
+# Remaining implementation backlog
+
+Status: active. Phase sequence follows the attached twelve-phase brief.
+No overall completion percentage is asserted until the repository-wide audit
+has finished; historical percentages are not current measurements.
+
+## Phase 1 — coverage architecture (in progress)
+
+Implemented on `feat/inspection-coverage-engine`: fail-closed release policy,
+seven explicit profiles, mandatory-stage derivation, missing-stage handling,
+blocking-finding precedence, additive schema 0.2 and scoped HTML summary.
+
+Still required before declaring this phase complete:
+
+- Verify stage timing instrumentation under aborted/failed worker scenarios.
+- Propagate verified page/object references into canonical stage evidence.
+- Derive applicability from observed representations, including safe evidence
+  for genuinely inapplicable stages.
+- Refine standard object-field completion after bounded traversal evidence.
+- Exercise every profile through the installed CLI, including real validator,
+  approved-baseline and OCR combinations.
+- Review and integrate dependencies from open PR #53 after authorized merge.
+
+## Subsequent phases — ordered dependencies
+
+| Phase | Remaining work and acceptance evidence |
+| --- | --- |
+| 2 Validator | Re-run all 297 locked UA-1 cases; retain raw-output parity and unresolved RowSpan discrepancy; inspect official newer-profile support |
+| 3 Content | Representation-by-representation fixtures, inspected-versus-inventoried semantics, cross-object matching and bounded optional-content coverage |
+| 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
+| 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
+| 6 Accessibility | Broader supported structure mappings, change explanations, baseline integrity and explicit ambiguity; human AT evidence remains pending |
+| 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
+| 8 Reports | Profile-aware filters, policy examples, schema migration, exact provenance and remediation; retain masking |
+| 9 Frontend | Profile controls, batch/progress/cancel and genuine browser interaction tests at desktop/mobile sizes |
+| 10 Hardening | Peak memory, cancellation, parser limits, temporary cleanup, large/batch throughput and failure isolation |
+| 11 Packaging | Fresh-wheel/source parity and real Linux/Windows/macOS validator/OCR checks for the final integrated revision |
+| 12 Handoff | Guides/templates/acceptance evidence with customer interviews, live exports, AT review and paid pilot explicitly human-dependent |
+
+Each phase must start from updated main and have a separately reviewed PR.
+Merging requires explicit authorization and passing required checks. The current
+work does not publish a release or claim universal privacy/accessibility safety.

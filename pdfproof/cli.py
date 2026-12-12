@@ -5,6 +5,7 @@ import math
 import os
 from pathlib import Path
 import tempfile
+from time import perf_counter
 
 from .engine import inspect_file
 from .matching import normalize
@@ -12,6 +13,7 @@ from .report import render_html
 from .verapdf import validate
 from .policy import evaluate, exit_code
 from .integrity import unchanged
+from .coverage import PROFILES, apply_profile
 
 
 def atomic_write(destination, content):
@@ -38,7 +40,8 @@ def main(argv=None):
     check = sub.add_parser('check', help='inventory PDFs and record inspection coverage')
     check.add_argument('input', type=Path)
     check.add_argument('--scope', choices=('full', 'native-text'), default='full', help='declared inspection scope')
-    check.add_argument('--checks', default='privacy,accessibility')
+    check.add_argument('--checks', default=None)
+    check.add_argument('--profile', choices=tuple(PROFILES), help='explicit versioned inspection profile')
     check.add_argument('--ocr', type=Path, help='optional local Tesseract executable for rendered-page review')
     check.add_argument('--ocr-renderer', type=Path, help='local pdftoppm executable (otherwise found on PATH)')
     check.add_argument('--ocr-languages', default='eng', help='local Tesseract languages, e.g. eng+hin')
@@ -72,7 +75,23 @@ def main(argv=None):
         except OSError:
             parser.exit(2, 'Unable to write output.\n')
         return 0
-    checks = set(args.checks.split(','))
+    if args.profile:
+        expected = set(PROFILES[args.profile])
+        if args.checks and set(args.checks.split(',')) != expected:
+            parser.error('--checks must match the selected profile modules')
+        if args.scope == 'native-text' and args.profile != 'native-text':
+            parser.error('--scope conflicts with the selected profile')
+        args.checks = ','.join(sorted(expected))
+        args.scope = 'native-text' if args.profile == 'native-text' else 'full'
+        if args.profile in ('native-text', 'standard-privacy', 'extended-privacy', 'ocr-assisted') and not args.terms:
+            parser.error('selected profile requires a terms file')
+        if args.profile == 'ocr-assisted' and not args.ocr:
+            parser.error('ocr-assisted profile requires --ocr')
+        if args.profile == 'pdfua-machine' and (not args.verapdf or args.baseline):
+            parser.error('pdfua-machine requires --verapdf and no baseline')
+        if args.profile == 'tagged-order' and not (args.baseline and args.baseline_approval):
+            parser.error('tagged-order requires an approved baseline and approval manifest')
+    checks = set((args.checks or 'privacy,accessibility').split(','))
     if not checks or not checks <= {'privacy', 'accessibility'}:
         parser.error('--checks must contain privacy, accessibility, or both')
     if args.input.is_dir():
@@ -138,7 +157,12 @@ def main(argv=None):
             parser.error('baseline approval is unreadable or incompatible')
     ocr_options = {'ocr': args.ocr, 'ocr_renderer': args.ocr_renderer,
                    'ocr_languages': args.ocr_languages, 'ocr_data': args.ocr_data} if args.ocr else {}
-    documents = [inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, scope=args.scope, timeout=args.timeout, **ocr_options) for p in files]
+    documents = []
+    durations = []
+    for p in files:
+        started = perf_counter()
+        documents.append(inspect_file(p, checks, terms=terms, match_mode=args.match, baseline=args.baseline, scope=args.scope, timeout=args.timeout, **ocr_options))
+        durations.append(perf_counter() - started)
     if approval_hash is not None:
         for document in documents:
             order = document.get('reading_order', {})
@@ -150,9 +174,13 @@ def main(argv=None):
                     document['coverage']['accessibility']['stages']['reading_order'] = {'status': 'failed', 'reason': 'baseline_approval_mismatch'}
             elif order.get('status') == 'compared':
                 order['approval'] = 'verified'
-    for path, document in zip(files, documents):
+    for document_index, (path, document) in enumerate(zip(files, documents)):
         if args.verapdf and 'error' not in document:
+            started = perf_counter()
             status, findings = validate(args.verapdf, path, args.timeout)
+            elapsed = perf_counter() - started
+            durations[document_index] += elapsed
+            document.setdefault('stage_timings', {})['verapdf'] = elapsed
             document['verapdf'] = status
             document['coverage']['accessibility']['stages']['verapdf'] = {'status': status['status'], 'reason': status.get('reason', 'machine_validation_completed')}
             document['findings'].extend(findings)
@@ -168,7 +196,14 @@ def main(argv=None):
         path_text = normalize(document['file']) if args.match == 'normalized' else document['file']
         if any((normalize(term) if args.match == 'normalized' else term) in path_text for term in terms):
             document['file'] = f'[redacted document {index}]'
-    report = {'schema_version': '0.1', 'documents': documents,
+    if args.profile:
+        for document, duration in zip(documents, durations):
+            apply_profile(document, args.profile, duration)
+    # Worker timings are internal observations. Explicit profiles expose them
+    # through inspection.stages; legacy schema 0.1 must retain its contract.
+    for document in documents:
+        document.pop('stage_timings', None)
+    report = {'schema_version': '0.2' if args.profile else '0.1', 'documents': documents,
               'policy': evaluate(documents, args.fail_on)}
     json_output = json.dumps(report, indent=2, ensure_ascii=False) + '\n'
     html_output = render_html(report) if args.html else None

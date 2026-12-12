@@ -81,6 +81,14 @@ def render_html(report):
                      f'<h2 id="document-title-{i}">{text(name)}</h2></div><span class="document-count">{len(doc["findings"])} findings</span></div>')
         if doc.get('error'):
             parts.append(f'<p class="error"><strong>Inspection could not complete.</strong> Reason: <code>{text(doc["error"])}</code>. No findings does not mean this input is clear.</p>')
+        if doc.get('inspection'):
+            inspection = doc['inspection']
+            measured = inspection['coverage']
+            parts.append(f'<p><strong>Inspection profile:</strong> {text(inspection["profile"])} · '
+                         f'{text(measured["completed"])}/{text(measured["required"])} mandatory stages completed '
+                         f'({text(round(measured["percentage"], 1))}%). '
+                         f'Duration: {text(round(inspection["duration_seconds"], 3))} seconds.</p>'
+                         f'<p>{text(inspection["scope_statement"])}</p>')
         parts.append('<div class="coverage-summary" aria-label="Module coverage">')
         for module, coverage in doc['coverage'].items():
             parts.append(f'<div><strong>{label(module)}</strong>{badge(coverage["status"])}'
