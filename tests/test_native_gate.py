@@ -51,6 +51,18 @@ def test_installed_cli_native_scope(kind, expected, interface, tmp_path):
     assert report['schema_version'] == ('0.2' if interface == 'profile' else '0.1')
     if interface == 'profile':
         assert all(d['inspection']['profile'] == 'native-text' for d in report['documents'])
+        if kind == 'clean':
+            stage = report['documents'][0]['inspection']['stages'][0]
+            assert stage['duration_reason'] == 'measured'
+            assert stage['duration_seconds'] >= 0
+    elif kind == 'clean':
+        reference_path = Path(__file__).resolve().parents[1] / 'docs' / 'sample-native-text.json'
+        reference = json.loads(reference_path.read_text(encoding='utf-8'))
+        actual = json.loads(json.dumps(report))
+        for field in ('file', 'sha256'):
+            actual['documents'][0][field] = reference['documents'][0][field]
+        assert actual == reference
+    assert all('stage_timings' not in d for d in report['documents'])
     assert report['policy']['status'] == {0: 'passed', 1: 'blocked', 2: 'incomplete'}[expected]
     assert report['policy']['status'] in html.read_text(encoding='utf-8')
     assert all(d['coverage']['privacy'].get('scope') == 'known_terms_in_native_page_text' for d in report['documents'])

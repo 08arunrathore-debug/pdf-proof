@@ -199,6 +199,10 @@ def main(argv=None):
     if args.profile:
         for document, duration in zip(documents, durations):
             apply_profile(document, args.profile, duration)
+    # Worker timings are internal observations. Explicit profiles expose them
+    # through inspection.stages; legacy schema 0.1 must retain its contract.
+    for document in documents:
+        document.pop('stage_timings', None)
     report = {'schema_version': '0.2' if args.profile else '0.1', 'documents': documents,
               'policy': evaluate(documents, args.fail_on)}
     json_output = json.dumps(report, indent=2, ensure_ascii=False) + '\n'
