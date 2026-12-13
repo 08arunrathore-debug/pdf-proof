@@ -30,8 +30,7 @@ Verified in this checkpoint:
   veraPDF, an explicitly approved synthetic baseline and real configured OCR.
 - Real English/Hindi and browser OCR execute with local best models.
 - Failed workers retain unknown applicability and unavailable stage timings.
-- PR #53 is merged as main 65fad9e and integrated into this branch; no merge
-  authorization is inferred for PR #54.
+- PR #53 is merged as main 65fad9e and integrated into this branch; PR #54 subsequently merged as `4b3e9cb` after all nine checks passed.
 
 Broader field representations remain Phase 3 work.
 

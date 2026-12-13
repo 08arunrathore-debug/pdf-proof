@@ -4,7 +4,8 @@ This audit is **in progress**, not the final repository-wide verdict.
 Audit starting baseline: main `2e4ce51be86541a5087692ce1b07891cea54b3cc`.
 Dependency update: PR #53 is now merged as main `65fad9e`; its runtime and CI
 changes are incorporated through a merge into the open Phase 1 branch.
-PR #54 is prepared for review and is not claimed merged.
+PR #54 was merged as `4b3e9cb3c186a5547eddbdb05949f97b3b9415de`.
+Phase 2 starts from that freshly fetched main; no open PRs were present.
 
 ## Confirmed findings
 

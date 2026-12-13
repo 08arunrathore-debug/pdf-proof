@@ -186,3 +186,14 @@ def test_machine_only_gate_uses_required_validator_stage(tmp_path, monkeypatch, 
     assert coverage['stages']['reading_order']['reason'] == 'outside_selected_scope'
     assert bool(doc['findings']) == blocked
     assert 'pdfua1_machine_rules_only' in html.read_text()
+
+
+def test_duplicate_rules_and_unknown_states_cannot_pass():
+    contents = sample()
+    rule = contents[contents.index(b'<rule '):contents.index(b'</rule>') + 7]
+    with pytest.raises(ValueError, match='duplicate'):
+        parse_report(contents.replace(rule, rule + rule))
+    with pytest.raises(ValueError, match='status'):
+        parse_report(contents.replace(b'status="failed"', b'status="unknown"'))
+    with pytest.raises(ValueError, match='profile'):
+        parse_report(contents.replace(b'PDF/UA-1 validation profile', b'PDF/UA-2 validation profile'))
