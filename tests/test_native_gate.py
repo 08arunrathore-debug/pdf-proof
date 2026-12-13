@@ -68,7 +68,9 @@ def test_installed_cli_native_scope(kind, expected, interface, tmp_path):
     assert report['policy']['status'] == {0: 'passed', 1: 'blocked', 2: 'incomplete'}[expected]
     assert report['policy']['status'] in html.read_text(encoding='utf-8')
     if interface == 'standard-profile':
-        assert all(d['inspection']['coverage']['required'] == 2 for d in report['documents'])
+        assert all(d['inspection']['coverage']['declared_required'] == 2 for d in report['documents'])
+        assert all(d['inspection']['coverage']['required'] == 2 - d['inspection']['coverage']['not_applicable']
+                   for d in report['documents'])
         assert 'Required for profile' in html.read_text(encoding='utf-8')
         if kind != 'invalid':
             assert 'Outside selected profile' in html.read_text(encoding='utf-8')

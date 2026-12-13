@@ -1,5 +1,6 @@
 """Self-contained, escaped HTML reports for offline document review."""
 from html import escape
+import json
 from importlib.resources import files
 import re
 
@@ -132,10 +133,18 @@ def render_html(report):
             parts.append(f'<tr class="module-row"><th scope="row">{label(module)}</th><td>{badge(coverage["status"])}</td><td><code>{text(coverage["reason"])}</code></td></tr>')
             for stage, detail in coverage.get('stages', {}).items():
                 hint = ''
+                evidence_details = ''
                 if doc.get('inspection'):
-                    hint = '<small>' + ('Required for profile' if stage in coverage.get('required_stages', [])
-                                       else 'Outside selected profile') + '</small>'
-                parts.append(f'<tr data-stage="{text(stage)}"><th scope="row" class="stage">{label(stage)}{hint}</th><td>{badge(detail["status"])}</td><td><code>{text(detail["reason"])}</code></td></tr>')
+                    observed = next((item for item in doc['inspection']['stages']
+                                     if item['module'] == module and item['stage'] == stage), None)
+                    description = ('Not applicable: absence verified' if observed and observed['applicable'] is False
+                                   else 'Required for profile' if stage in coverage.get('required_stages', [])
+                                   else 'Outside selected profile')
+                    hint = f'<small>{description}</small>'
+                    if observed:
+                        evidence_details = ('<details><summary>Stage evidence and applicability</summary><pre>' +
+                                            text(json.dumps(observed, ensure_ascii=False, indent=2)) + '</pre></details>')
+                parts.append(f'<tr data-stage="{text(stage)}"><th scope="row" class="stage">{label(stage)}{hint}</th><td>{badge(detail["status"])}</td><td><code>{text(detail["reason"])}</code>{evidence_details}</td></tr>')
         parts.append('</tbody></table></div>')
         if doc.get('page_coverage'):
             parts.append('<h4>Page coverage limitations</h4><ul class="page-coverage">')

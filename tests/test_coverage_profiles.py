@@ -124,13 +124,18 @@ def test_limited_profiles_keep_findings_without_claiming_complete_coverage(profi
 @pytest.mark.parametrize(('fixture', 'expected'), [('approved.pdf', 0), ('defective.pdf', 1)])
 def test_standard_scope_completes_only_with_observed_field_traversal(fixture, expected, tmp_path):
     import json
+    import pikepdf
     from pdfproof.cli import main
     from spike.fixtures import generate
     generate(tmp_path / 'fixtures')
+    candidate = tmp_path / 'candidate.pdf'
+    with pikepdf.open(tmp_path / 'fixtures' / fixture) as pdf:
+        pdf.docinfo['/Title'] = 'Public test title'
+        pdf.save(candidate)
     terms = tmp_path / 'terms.txt'
     terms.write_text('SYNTHETIC-ID-4826', encoding='utf-8')
     output = tmp_path / 'report.json'
-    assert main(['check', str(tmp_path / 'fixtures' / fixture), '--profile', 'standard-privacy',
+    assert main(['check', str(candidate), '--profile', 'standard-privacy',
                  '--terms', str(terms), '--out', str(output)]) == expected
     doc = json.loads(output.read_text())['documents'][0]
     assert doc['inspection']['coverage']['completed'] == 2

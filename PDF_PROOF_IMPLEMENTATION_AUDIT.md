@@ -4,7 +4,7 @@ This audit is **in progress**, not the final repository-wide verdict.
 Audit starting baseline: main `2e4ce51be86541a5087692ce1b07891cea54b3cc`.
 Dependency update: PR #53 is now merged as main `65fad9e`; its runtime and CI
 changes are incorporated through a merge into the open Phase 1 branch.
-PR #54 remains a draft and is not claimed merged.
+PR #54 is prepared for review and is not claimed merged.
 
 ## Confirmed findings
 
@@ -17,8 +17,9 @@ PR #54 remains a draft and is not claimed merged.
    results. Required missing observations cannot pass.
 3. Legacy stage results do not contain individual durations or complete page/
    object evidence. Executed stages now have measured timing; unavailable stage timings and
-   object provenance are explicitly unrecorded. Complete provenance
-   instrumentation is still required, not silently assumed complete.
+   object provenance are explicitly unrecorded. Selected-field traversal now records bounded verified object references and
+   family-level applicability; unsupported/direct-object locations remain
+   explicitly unrecorded.
 4. Full inspection remains partial across several content/discovery/overlay/
    OCR/reading-order paths. Introducing profiles does not promote those stages.
 5. Real veraPDF rule-output preservation and source-reviewed expectation
@@ -67,5 +68,19 @@ Final integrated verification: 309 passed, zero skipped in 61.34 seconds with
 real validator and OCR paths configured. The rebuilt wheel passed the fresh
 environment smoke test, exact legacy JSON/HTML reference comparison, source
 parity checks and browser upload flow. All seven profiles have installed-command
-coverage; the tagged baseline is explicitly synthetic test approval. Broader
-applicability/provenance and the full repository audit remain open.
+coverage; the tagged baseline is explicitly synthetic test approval. The full repository audit and broader PDF representation support remain open.
+
+## Draft completion
+
+The two declared draft blockers are closed for the selected-field contract:
+verified indirect container references (bounded at 256) and observed family-level
+applicability/absence, exposed in JSON and expandable offline HTML evidence.
+Regression fixtures cover empty families, real annotation references, malformed
+XML, report truncation without inspection truncation and unchanged inputs.
+This completes the PR's coverage architecture scope, not the remaining roadmap.
+
+Draft-completion verification: **314 passed, zero skipped in 68.89 seconds**
+with real veraPDF and English/Hindi OCR configured. Fresh-wheel source parity,
+legacy JSON/HTML references and browser upload smoke checks passed. The preceding
+87f682a revision passed all nine CI jobs; the completed head receives its own
+CI run before review readiness is finalized.

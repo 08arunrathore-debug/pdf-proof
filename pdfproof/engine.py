@@ -9,7 +9,7 @@ import pikepdf
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_raw
 
-from .object_fields import object_strings
+from .object_fields import FIELD_FAMILY_NAMES, object_strings
 from .matching import counts, normalized_with_spans
 from .discovery import ContactDiscovery
 from .accessibility import structure_findings
@@ -86,8 +86,21 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 started = perf_counter()
                 object_errors = []
                 source_counts = {}
+                references, families, seen_references = [], [], set()
+                references_truncated = False
+
+                def record_reference(ref):
+                    nonlocal references_truncated
+                    identity = (ref['source'], ref['page'], ref['object_number'], ref['generation'])
+                    if identity not in seen_references:
+                        if len(references) < 256:
+                            seen_references.add(identity)
+                            references.append(ref)
+                        else:
+                            references_truncated = True
                 try:
-                    for source, page_number, text in object_strings(pdf, on_error=object_errors.append):
+                    for source, page_number, text in object_strings(pdf, on_error=object_errors.append,
+                            on_reference=record_reference, on_family=families.append):
                         source_counts[source] = source_counts.get(source, 0) + 1
                         for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                             if count:
@@ -105,12 +118,18 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 stage_timings['object_fields'] = perf_counter() - started
                 inventory_failed = any(inventory.get(f'{kind}_inventory_status') == 'failed'
                                        for kind in ('attachment', 'link'))
+                absence_verified = (not object_fields_error and not inventory_failed and
+                    set(f['family'] for f in families) == FIELD_FAMILY_NAMES and
+                    all(f['presence_check_completed'] and f['applicable'] is False for f in families))
                 stage_observations['object_fields'] = {
                     'status': 'failed' if object_fields_error or inventory_failed else 'completed',
                     'reason': object_fields_error or ('object_inventory_unresolved' if inventory_failed else 'selected_field_traversal_completed'),
                     'scope': 'selected_reachable_string_fields_v1',
                     'strings_inspected': sum(source_counts.values()),
                     'sources': source_counts,
+                    'absence_verified': absence_verified,
+                    'families': families, 'references': references,
+                    'references_truncated': references_truncated, 'reference_limit': 256,
                     'exclusions': ['embedded_payloads', 'prior_revisions', 'unselected_dictionary_keys',
                                    'unsupported_value_types', 'visual_appearance_certification']}
         if checks:

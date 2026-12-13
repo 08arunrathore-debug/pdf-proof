@@ -1,7 +1,12 @@
 """Inspect selected reachable PDF string fields with traversal limits."""
 import pikepdf
 import xml.etree.ElementTree as ET
+from time import perf_counter
 from .inventory import attachment_references
+
+FIELD_FAMILY_NAMES = frozenset(('document_info', 'attachment_fields', 'annotations',
+    'link_uris', 'bookmarks', 'xmp', 'page_marked_content', 'form_values',
+    'form_metadata', 'structure_replacement_text', 'structure_alt_text'))
 
 
 def safe_xml(data):
@@ -23,7 +28,8 @@ def safe_xml(data):
     return ET.fromstring(text)
 
 
-def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
+def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
+                   on_reference=None, on_family=None):
     """Yield selected strings, optionally reporting safe source-family errors.
 
     Without a callback, errors propagate to preserve fail-fast callers. A callback
@@ -32,16 +38,30 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
     """
     visited = set()
     nodes = 0
+    errors = 0
+
+    def reference(obj, source, page=None):
+        if on_reference is None:
+            return
+        if isinstance(obj, pikepdf.Page):
+            obj = obj.obj
+        number, generation = getattr(obj, 'objgen', (0, 0))
+        if number > 0:
+            on_reference({'source': source, 'page': page,
+                          'object_number': number, 'generation': generation,
+                          'role': 'inspected_container'})
 
     class BudgetExhausted(Exception):
         pass
 
     def isolated(items):
+        nonlocal errors
         try:
             yield from items
         except BudgetExhausted:
             raise
         except Exception as exc:
+            errors += 1
             if on_error is None:
                 raise
             if nodes > max_nodes:
@@ -76,6 +96,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
             for value in obj:
                 yield from walk(value, source, keys, depth + 1)
         elif isinstance(obj, pikepdf.Dictionary):
+            reference(obj, source)
             identity = obj.objgen
             if identity != (0, 0):
                 if identity in visited:
@@ -91,12 +112,17 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
                     yield from walk(child, source, keys, depth + 1)
 
     def document_info():
-        for _, value in pdf.docinfo.items():
+        info = pdf.trailer.get('/Info')
+        if info is None:
+            return
+        reference(info, 'document_info')
+        for _, value in info.items():
             if isinstance(value, pikepdf.String):
                 yield ('document_info', None, str(value))
 
     def attachment_fields():
         for _, page_number, key, spec in attachment_references(pdf, max_nodes=max_nodes, max_depth=max_depth):
+            reference(spec, 'attachment_fields', page_number)
             if key is not None:
                 yield from value_strings(key, 'attachment_name_tree_key', page_number)
             for field in ('/F', '/UF', '/DOS', '/Mac', '/Unix'):
@@ -131,6 +157,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
     def annotation_field(annotation, key, source, page_number):
         value = annotation.get(key)
         if value is not None:
+            reference(annotation, source, page_number)
             if key == '/RC':
                 yield from rich_text(value, page_number)
             else:
@@ -147,6 +174,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
             yield from isolated(page_annotations(page, page_number))
 
     def link_uri(annotation, page_number):
+        reference(annotation, 'link_destinations', page_number)
         action = annotation.get('/A')
         if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.URI:
             uri = action.get('/URI')
@@ -172,6 +200,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
         if depth > max_depth:
             raise ValueError('outline traversal limit')
         while node is not None:
+            reference(node, 'bookmarks')
             if not isinstance(node, pikepdf.Dictionary):
                 raise ValueError('unsupported outline')
             nodes += 1
@@ -205,6 +234,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
     def metadata_values(metadata, page_number=None):
         nonlocal nodes
         if metadata is not None:
+            reference(metadata, 'xmp_metadata', page_number)
             data = metadata.read_bytes()
             root = safe_xml(data)
             for element in root.iter():
@@ -222,6 +252,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
 
     def marked_content(stream, resources, page_number, ancestors, depth=0):
         nonlocal nodes
+        reference(stream, 'marked_content', page_number)
         if depth > max_depth:
             raise ValueError('nested form depth limit')
         properties = resources.get('/Properties', {})
@@ -298,6 +329,24 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None):
     try:
         for family in (document_info, attachment_fields, annotations, link_uris, bookmarks,
                        xmp, page_marked_content, form_values, form_metadata, structure_replacement_text, structure_alt_text):
-            yield from isolated(family())
+            started = perf_counter()
+            before = errors
+            count = 0
+            finished = False
+            try:
+                for item in isolated(family()):
+                    count += 1
+                    yield item
+                finished = errors == before
+            finally:
+                if on_family is not None:
+                    on_family({'family': family.__name__,
+                               'status': 'completed' if finished and count else 'skipped' if finished else 'failed',
+                               'applicable': bool(count) if finished else True if count else None,
+                               'reason': 'selected_strings_inspected' if finished and count else
+                                         'no_selected_strings_observed' if finished else 'family_inspection_incomplete',
+                               'presence_check_completed': finished,
+                               'strings_inspected': count,
+                               'duration_seconds': perf_counter() - started})
     except BudgetExhausted:
         on_error('object_traversal_limit')

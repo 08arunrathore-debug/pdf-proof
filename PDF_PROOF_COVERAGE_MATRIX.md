@@ -1,4 +1,4 @@
-# Inspection profile contract — implementation in progress
+# Inspection profile contract
 
 Branch: `feat/inspection-coverage-engine`, now incorporating main `65fad9e` (PR #53).
 This document describes the new explicit profile interface, not a claim that all
@@ -17,10 +17,17 @@ schema 0.1. Explicit `--profile` invocations emit schema 0.2 with an additive
 | tagged-order | Accessibility | Reading order | Approved baseline and matching manifest required; current limited mapping remains partial |
 | combined | Both | All extended privacy stages, catalog presence, reading order, veraPDF | Any unresolved mandatory stage returns 2 |
 
-Coverage percentage counts completed mandatory stages divided by all mandatory
-stages in the selected profile. Unknown applicability stays in the denominator.
+Coverage percentage counts completed mandatory applicable stages divided by
+mandatory applicable stages. Declared mandatory counts and verified inapplicable
+counts are also reported. Unknown applicability stays in the denominator.
 It is neither document safety nor detection accuracy. Excluded stages retain
 their observed results without changing the selected profile's gate.
+
+All eleven selected-field families record timed traversal outcomes. A family
+with no selected strings is inapplicable only after a completed presence check,
+not because extraction failed. Standard privacy can exclude the selected-field
+stage only when every family establishes scoped absence and related inventories
+complete. Malformed XML and traversal limits never establish absence.
 
 A missing stage result becomes unsupported. Whole-document errors invalidate all
 mandatory stages. The release policy also rejects unknown module states and
@@ -30,10 +37,11 @@ Each canonical stage has request/applicability/requirement flags, a status,
 reason, evidence provenance, location fields and a duration field. Executed stages carry measured durations, excluding separately timed contact/overlay
 work from native-text time. Unexecuted or aborted stages retain null timing with
 an explicit reason. Stage page evidence is attributed by extractor, with native-text page limitations
-and verified numeric reading-order anchors preserved. Unavailable object-level
-provenance remains explicitly unrecorded. Document
-inspection duration includes worker and validator calls. Remaining provenance
-and applicability gaps are not claimed complete.
+and verified numeric reading-order anchors preserved. Selected-field evidence
+adds indirect object numbers/generations and source/page references, labeled as
+inspected containers. Unavailable or direct-object provenance remains unrecorded. Document
+inspection duration includes worker and validator calls. Reference lists are capped at 256 with an explicit truncation flag; this limits
+reporting rather than stopping inspection.
 
 Example:
 

@@ -92,12 +92,15 @@ def apply_profile(document, profile, duration_seconds):
                 'location_status': 'not_requested', 'duration_seconds': None,
                 'duration_reason': 'not_requested'})
             continue
-        required = requirements[module]
+        declared_required = requirements[module]
+        required = list(declared_required)
         stages = record.setdefault('stages', {})
         if profile == 'standard-privacy' and module == 'privacy':
             observed = document.get('stage_observations', {}).get('object_fields')
             if observed is not None:
                 stages['object_fields'] = {'status': observed['status'], 'reason': observed['reason']}
+                if observed.get('absence_verified') is True and observed['status'] == 'completed':
+                    stages['object_fields'] = {'status': 'skipped', 'reason': 'selected_field_absence_verified'}
         # Whole-document failures invalidate even a previously completed stage.
         if document.get('error'):
             for name in required:
@@ -115,29 +118,46 @@ def apply_profile(document, profile, duration_seconds):
             observed = document.get('stage_observations', {}).get(name)
             if observed is not None:
                 evidence['inspection'] = observed
+                if name == 'object_fields':
+                    affected_objects = observed.get('references', [])
+                    affected_pages = sorted(set(affected_pages) | {
+                        ref['page'] for ref in affected_objects if type(ref.get('page')) is int})
+            applicable = None if document.get('error') or status in ('unsupported', 'skipped', 'not_requested') else True
+            if (profile == 'standard-privacy' and name == 'object_fields' and
+                    not document.get('error') and observed and observed.get('absence_verified') is True and
+                    observed.get('status') == 'completed'):
+                applicable = False
+                required.remove(name)
             observations.append({
                 'module': module, 'stage': name, 'requested': mandatory,
-                'applicable': None if document.get('error') or status in ('unsupported', 'skipped', 'not_requested') else True,
+                'applicable': applicable,
+                'applicability_reason': 'selected_field_absence_verified' if applicable is False else
+                                        'stage_execution_observed' if applicable is True else 'not_determined',
                 'required': mandatory, 'status': status,
                 'reason': stage.get('reason', 'stage_reason_unavailable'),
                 'evidence': evidence,
                 'affected_pages': affected_pages,
                 'affected_objects': affected_objects,
-                'location_status': 'verified_finding_references' if affected_pages or affected_objects else 'no_verified_location_evidence',
+                'location_status': ('verified_inspected_containers' if name == 'object_fields' and affected_objects
+                                    else 'verified_finding_references' if affected_pages or affected_objects
+                                    else 'no_verified_location_evidence'),
                 'duration_seconds': measured,
                 'duration_reason': 'measured' if measured is not None else 'stage_not_measured_or_not_executed'})
+        record['required_stages'] = list(required)
         complete = all(stages[name].get('status') == 'completed' for name in required)
         failed = any(stages[name].get('status') == 'failed' for name in required)
         record.update(status='completed' if complete else 'failed' if failed else 'partial',
                       reason='profile_requirements_completed' if complete else 'required_stages_incomplete')
-    selected = [item for item in observations if item['required']]
+    selected = [item for item in observations if item['required'] and item['applicable'] is not False]
     completed = sum(item['status'] == 'completed' for item in selected)
     document['inspection'] = {
         'contract_version': 1, 'profile': profile,
         'scope_statement': PROFILE_SCOPES[profile] + ' Excluded content is not certified safe.',
         'stages': observations,
         'coverage': {'completed': completed, 'required': len(selected),
+                     'declared_required': sum(item['required'] for item in observations),
+                     'not_applicable': sum(item['required'] and item['applicable'] is False for item in observations),
                      'percentage': 100 * completed / len(selected) if selected else 0,
-                     'denominator': 'mandatory profile stages; unknown applicability remains required'},
+                     'denominator': 'mandatory applicable profile stages; unknown applicability remains required; verified absence excluded'},
         'duration_seconds': duration_seconds,
     }

@@ -4,17 +4,24 @@ Status: active. Phase sequence follows the attached twelve-phase brief.
 No overall completion percentage is asserted until the repository-wide audit
 has finished; historical percentages are not current measurements.
 
-## Phase 1 — coverage architecture (in progress)
+## Phase 1 — coverage architecture (implemented within declared scopes)
 
 Implemented on `feat/inspection-coverage-engine`: fail-closed release policy,
 seven explicit profiles, mandatory-stage derivation, missing-stage handling,
 blocking-finding precedence, additive schema 0.2 and scoped HTML summary.
 
-Still required before declaring this phase complete:
+The draft blockers are implemented:
 
-- Extend verified page/object references beyond findings and numeric reading-order anchors.
-- Derive applicability from observed representations, including safe evidence
-  for genuinely inapplicable stages.
+- Selected-field traversal records verified indirect object references, including
+  objects with no findings. References identify inspected containers, not a
+  promise that every byte of those objects was inspected. The 256-reference
+  reporting cap is explicit and does not stop the content traversal.
+- All eleven selected-field families report measured completion, scoped presence
+  and applicability. Only fully observed absence may exclude selected-field
+  content from the applicable-stage denominator. Failures remain unknown.
+
+Full-document representations remain limited as shown in the coverage matrix.
+The repository-wide audit and later phases are separate outstanding work.
 
 Verified in this checkpoint:
 
