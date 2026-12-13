@@ -197,3 +197,14 @@ def test_duplicate_rules_and_unknown_states_cannot_pass():
         parse_report(contents.replace(b'status="failed"', b'status="unknown"'))
     with pytest.raises(ValueError, match='profile'):
         parse_report(contents.replace(b'PDF/UA-1 validation profile', b'PDF/UA-2 validation profile'))
+
+
+@pytest.mark.parametrize('attributes', [b'failedRules="2"', b'failedChecks="3"',
+                                        b'failedChecks="invalid"'])
+def test_inconsistent_rule_aggregates_are_rejected(attributes):
+    with pytest.raises(ValueError, match='counts'):
+        parse_report(sample().replace(b'<details>', b'<details ' + attributes + b'>'))
+
+
+def test_real_format_rule_aggregates_are_preserved():
+    assert parse_report(sample().replace(b'<details>', b'<details failedRules="1" failedChecks="2">'))[0]['count'] == 2

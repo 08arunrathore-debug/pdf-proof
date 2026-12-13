@@ -20,7 +20,8 @@ invalid reports remain unsuccessful executions. An unresolved fixture
 expectation remains distinct from an execution/parser failure.
 
 The production parser additionally rejects duplicate failed-rule identities
-and unknown rule states. These malformed reports must not silently become
+and unknown rule states, and cross-checks XML aggregate failed-rule and
+failed-check totals against the individual findings. These malformed reports must not silently become
 apparently complete validation. Reports from a different profile remain
 rejected. No rule is substituted to satisfy a filename-derived expectation.
 

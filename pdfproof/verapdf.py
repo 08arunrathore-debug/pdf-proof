@@ -57,6 +57,13 @@ def parse_report(data):
         raise ValueError('inconsistent validation status')
     if report.get('isCompliant') == 'false' and not findings:
         raise ValueError('missing failed rules')
+    # Real XML includes aggregates. Reject contradictions instead of trusting
+    # either the summary or the individual rules in isolation.
+    for attribute, expected in (('failedRules', len(findings)),
+                                ('failedChecks', sum(f['count'] for f in findings))):
+        value = details.get(attribute)
+        if value is not None and (not value.isdigit() or int(value) != expected):
+            raise ValueError('inconsistent validation counts')
     return findings
 
 
