@@ -207,3 +207,22 @@ and 2 when the required stage fails or the input cannot be inspected. This scope
 excludes reading-order regression and human accessibility review; it is not a
 PDF/UA conformance certificate. The same scope is available in the configured UI.
 See [current coverage and verification](docs/pilot-coverage-completion.md).
+
+### Explicit inspection profiles (schema 0.2)
+
+Use `--profile` to select a versioned set of mandatory checks. The complete
+[profile matrix](PDF_PROOF_COVERAGE_MATRIX.md) lists scope and exclusions.
+Legacy `--scope` commands keep schema 0.1 and its deterministic sample contract.
+
+```sh
+pdfproof check candidate.pdf --profile native-text --terms terms.txt --out native.json --html native.html
+pdfproof check candidate.pdf --profile standard-privacy --terms terms.txt --out standard.json --html standard.html
+pdfproof check candidate.pdf --profile pdfua-machine --verapdf /path/to/verapdf --out ua.json --html ua.html
+```
+
+Standard privacy can complete only for strictly supported native-text pages and
+a successfully observed traversal of the selected reachable string-field scope.
+It excludes embedded payloads, prior revisions and unselected representations.
+The percentage is completed mandatory stages divided by mandatory stages, not
+detection accuracy or a document-safety percentage. Incomplete coverage returns
+2 even when a confirmed blocking finding is retained.

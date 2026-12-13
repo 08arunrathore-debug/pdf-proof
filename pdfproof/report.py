@@ -1,5 +1,6 @@
 """Self-contained, escaped HTML reports for offline document review."""
 from html import escape
+import json
 from importlib.resources import files
 import re
 
@@ -81,6 +82,14 @@ def render_html(report):
                      f'<h2 id="document-title-{i}">{text(name)}</h2></div><span class="document-count">{len(doc["findings"])} findings</span></div>')
         if doc.get('error'):
             parts.append(f'<p class="error"><strong>Inspection could not complete.</strong> Reason: <code>{text(doc["error"])}</code>. No findings does not mean this input is clear.</p>')
+        if doc.get('inspection'):
+            inspection = doc['inspection']
+            measured = inspection['coverage']
+            parts.append(f'<p><strong>Inspection profile:</strong> {text(inspection["profile"])} · '
+                         f'{text(measured["completed"])}/{text(measured["required"])} mandatory stages completed '
+                         f'({text(round(measured["percentage"], 1))}%). '
+                         f'Duration: {text(round(inspection["duration_seconds"], 3))} seconds.</p>'
+                         f'<p>{text(inspection["scope_statement"])}</p>')
         parts.append('<div class="coverage-summary" aria-label="Module coverage">')
         for module, coverage in doc['coverage'].items():
             parts.append(f'<div><strong>{label(module)}</strong>{badge(coverage["status"])}'
@@ -123,7 +132,19 @@ def render_html(report):
         for module, coverage in doc['coverage'].items():
             parts.append(f'<tr class="module-row"><th scope="row">{label(module)}</th><td>{badge(coverage["status"])}</td><td><code>{text(coverage["reason"])}</code></td></tr>')
             for stage, detail in coverage.get('stages', {}).items():
-                parts.append(f'<tr data-stage="{text(stage)}"><th scope="row" class="stage">{label(stage)}</th><td>{badge(detail["status"])}</td><td><code>{text(detail["reason"])}</code></td></tr>')
+                hint = ''
+                evidence_details = ''
+                if doc.get('inspection'):
+                    observed = next((item for item in doc['inspection']['stages']
+                                     if item['module'] == module and item['stage'] == stage), None)
+                    description = ('Not applicable: absence verified' if observed and observed['applicable'] is False
+                                   else 'Required for profile' if stage in coverage.get('required_stages', [])
+                                   else 'Outside selected profile')
+                    hint = f'<small>{description}</small>'
+                    if observed:
+                        evidence_details = ('<details><summary>Stage evidence and applicability</summary><pre>' +
+                                            text(json.dumps(observed, ensure_ascii=False, indent=2)) + '</pre></details>')
+                parts.append(f'<tr data-stage="{text(stage)}"><th scope="row" class="stage">{label(stage)}{hint}</th><td>{badge(detail["status"])}</td><td><code>{text(detail["reason"])}</code>{evidence_details}</td></tr>')
         parts.append('</tbody></table></div>')
         if doc.get('page_coverage'):
             parts.append('<h4>Page coverage limitations</h4><ul class="page-coverage">')

@@ -121,6 +121,17 @@ def test_real_corpus_when_configured():
             scoped_doc = json.loads(report.read_text())['documents'][0]
             assert scoped_doc['coverage']['accessibility']['status'] == 'completed'
             assert scoped_doc['coverage']['accessibility']['scope'] == 'pdfua1_machine_rules_only'
+            profiled = subprocess.run([
+                sys.executable, '-m', 'pdfproof.cli', 'check', str(path),
+                '--profile', 'pdfua-machine', '--verapdf', executable,
+                '--out', str(report), '--html', str(html)], cwd=temporary, capture_output=True, check=False)
+            assert profiled.returncode == (1 if expected else 0)
+            profiled_doc = json.loads(report.read_text())['documents'][0]
+            assert profiled_doc['inspection']['coverage']['percentage'] == 100
+            validator_stage = next(stage for stage in profiled_doc['inspection']['stages']
+                                   if stage['stage'] == 'verapdf')
+            assert validator_stage['duration_reason'] == 'measured'
+            assert validator_stage['duration_seconds'] > 0
 
 
 @pytest.mark.parametrize('compliant,exit_code', [('true', 1), ('false', 0)])
