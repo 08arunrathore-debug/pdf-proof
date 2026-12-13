@@ -72,3 +72,43 @@ all parser comparisons pass. The second returns 0 only if all three independent
 controls pass and the original fingerprint remains unchanged. The commands
 never write to an input PDF. Output paths cannot overwrite the corpus locks,
 source manifest, executable or audited PDFs.
+
+## Verified results — 2026-12-13
+
+The final real-binary [297-case record](verification/phase-two-validator-results.json)
+uses the [recorded environment and code fingerprints](verification/phase-two-validator-environment.json).
+
+| Measure | Observed result |
+| --- | --- |
+| Completed validator executions | 297/297 |
+| Raw XML/parser rule-ID and failed-check-count parity | 297/297 (100%) |
+| Execution/parser failures | 0 |
+| Original PDF fingerprints unchanged | 297/297 |
+| Historical filename-derived expectation agreement | 285/297 (95.96%) |
+| Source-reviewed expectation agreement | 296/297 (99.66%) |
+| Independent RowSpan controls | 3/3; original unchanged |
+| Final configured full suite | 322 passed, zero skips, 385.28 seconds |
+| Final wheel build and fresh-install CLI/browser smoke | Passed |
+| Compile and diff checks | Passed |
+
+The audit command returned **1**, as designed: the original RowSpan expectation
+remains unresolved. All 297 executions completed successfully; this nonzero
+status is not a parser failure. Both core and validation-model report version
+1.30.4 for every case. These percentages measure output preservation and fixture
+expectation agreement, not end-user accessibility accuracy or certification.
+The [fresh RowSpan controls](verification/phase-two-rowspan.json) reproduce rule
+42 for the original and rule 41 when the excessive span is moved to the second
+header cell. The upstream question remains unposted and unresolved.
+
+An initial test attempt used an older checkout's installed command and failed
+profile argument checks (15 failures, 160 passes before interruption). Its log
+is retained locally. Reinstalling the branch's wheel into a new environment
+eliminated that mismatch: 318 tests passed before the final four aggregate-count
+cases were added, then all 322 passed in the final configured run. A pre-final
+corpus attempt was superseded after parser hardening; it is not included in the
+297-case denominator. No unsuccessful result was relabelled as a pass.
+
+Cross-platform CI is attached to PR #55. Linux/Windows checks and all three
+real-validator/OCR OS jobs passed on runtime commit `8429801`; the two remaining
+macOS unit/build jobs were still running when this record was written. Check
+the final PR head separately before merging. No release is published by this phase.

@@ -85,3 +85,15 @@ with real veraPDF and English/Hindi OCR configured. Fresh-wheel source parity,
 legacy JSON/HTML references and browser upload smoke checks passed. The preceding
 87f682a revision passed all nine CI jobs; the completed head receives its own
 CI run before review readiness is finalized.
+
+
+## Phase 2 verification checkpoint
+
+From main `4b3e9cb`, the final configured suite passed 322 tests with zero skips.
+The real pinned UA-1 audit completed 297/297 cases with exact raw XML/parser rule
+and count parity, unchanged PDFs and no execution failures. Reviewed expectation
+agreement remains 296/297; the unresolved RowSpan case is preserved. New guards
+reject incomplete corpus manifests, duplicate/unknown rule records and inconsistent
+aggregate counts. See [the Phase 2 report](docs/phase-two-validator-verification.md)
+for provenance, superseded attempts and current CI limits. Later phases and the
+repository-wide completion scores remain outstanding.

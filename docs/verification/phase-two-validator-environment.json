@@ -1,0 +1,19 @@
+{
+  "base_main": "4b3e9cb3c186a5547eddbdb05949f97b3b9415de",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "executable_version_output": "veraPDF 1.30.4\nBuilt: Mon Nov 09 13:40:00 IST 2026\nDeveloped and released by the veraPDF Consortium.\nFunded by the PREFORMA project.\nReleased under the GNU General Public License v3\nand the Mozilla Public License v2 or later.",
+  "executable_wrapper_sha256": "ea4d7949a4c9e5939e3419d03f9610920f1d7b761bc5599a38facbddea28ae09",
+  "java_version_output": "openjdk version \"25.0.5.1\" 2026-11-17\nOpenJDK Runtime Environment (build 25.0.5.1+2-1-26.04.1-Ubuntu)\nOpenJDK 64-Bit Server VM (build 25.0.5.1+2-1-26.04.1-Ubuntu, mixed mode, sharing)",
+  "ua2_probe": {
+    "input_sha256": "d23e975cd682506ff027f16a56ae00e19abbfce47083881def90c003bc1da000",
+    "observed_profile": "PDF/UA-2 + Tagged PDF validation profile",
+    "scope": "Execution probe using UA-1 fixture, not labelled UA-2 correctness validation",
+    "ua1_parser_rejects": true
+  },
+  "source_lock_sha256": "16c6a8971ac81e3ba926f29e2777596e005ca19eaaabe18473c29fe9758cfc40",
+  "expectation_lock_sha256": "b95668cb9e028f22a11110097837f77bbda88ef6e182f9ecab16e2e0f11bd2ef",
+  "validated_runtime_commit": "8429801eefa47fe3991b35eda70f4504b7a4d2c6",
+  "parser_sha256": "c2a113c808795276a8b4dc56ce4dd521756a2f72f9c062f1e76e9b6388eac456",
+  "verifier_sha256": "f94d385fcdb15e45cd280688fde1e5e343308492044b1b65f4f7b493e8070460"
+}

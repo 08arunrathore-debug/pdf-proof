@@ -38,7 +38,7 @@ Broader field representations remain Phase 3 work.
 
 | Phase | Remaining work and acceptance evidence |
 | --- | --- |
-| 2 Validator | Re-run all 297 locked UA-1 cases; retain raw-output parity and unresolved RowSpan discrepancy; inspect official newer-profile support |
+| 2 Validator | Verified all 297 locked UA-1 cases: full raw-output parity, 296/297 reviewed expectation agreement, unresolved upstream RowSpan question retained; UA-2/WTPDF investigated separately. See docs/phase-two-validator-verification.md; PR #55 awaits final checks/review |
 | 3 Content | Representation-by-representation fixtures, inspected-versus-inventoried semantics, cross-object matching and bounded optional-content coverage |
 | 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
 | 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
