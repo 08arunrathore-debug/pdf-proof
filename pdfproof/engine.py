@@ -26,6 +26,8 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
     findings = []
     fingerprint = None
     stage_timings = {}
+    stage_observations = {}
+    strict_native = scope in ('native-text', 'standard-privacy')
     try:
         file = Path(path)
         if file.stat().st_size > max_bytes:
@@ -83,8 +85,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             if 'privacy' in checks and terms and scope != 'native-text':
                 started = perf_counter()
                 object_errors = []
+                source_counts = {}
                 try:
                     for source, page_number, text in object_strings(pdf, on_error=object_errors.append):
+                        source_counts[source] = source_counts.get(source, 0) + 1
                         for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                             if count:
                                 findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
@@ -99,6 +103,16 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                     object_fields_error = ('object_traversal_limit' if 'object_traversal_limit' in object_errors
                                            else 'object_fields_unresolved')
                 stage_timings['object_fields'] = perf_counter() - started
+                inventory_failed = any(inventory.get(f'{kind}_inventory_status') == 'failed'
+                                       for kind in ('attachment', 'link'))
+                stage_observations['object_fields'] = {
+                    'status': 'failed' if object_fields_error or inventory_failed else 'completed',
+                    'reason': object_fields_error or ('object_inventory_unresolved' if inventory_failed else 'selected_field_traversal_completed'),
+                    'scope': 'selected_reachable_string_fields_v1',
+                    'strings_inspected': sum(source_counts.values()),
+                    'sources': source_counts,
+                    'exclusions': ['embedded_payloads', 'prior_revisions', 'unselected_dictionary_keys',
+                                   'unsupported_value_types', 'visual_appearance_certification']}
         if checks:
             native_started = perf_counter()
             contact_seconds = overlay_seconds = 0.0
@@ -111,7 +125,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                     text_page = page.get_textpage()
                     try:
                         text = text_page.get_text_range()
-                        if not text.strip() or scope == 'native-text' or 'privacy' in checks:
+                        if not text.strip() or strict_native or 'privacy' in checks:
                             image_detected = False
                             form_detected = False
                             text_mapping_unresolved = False
@@ -134,7 +148,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                             if child_count < 0:
                                                 raise ValueError('form object count unavailable')
                                             form_depth_limit |= child_count > 0
-                                    if scope == 'native-text' and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
+                                    if strict_native and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
                                         try:
                                             obj_text = obj.extract()
                                             if not obj_text or '\ufffd' in obj_text or obj_text not in text:
@@ -142,14 +156,14 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                         except Exception:
                                             text_mapping_unresolved = True
                             except Exception:
-                                if scope == 'native-text' or 'privacy' not in checks:
+                                if strict_native or 'privacy' not in checks:
                                     raise
                                 object_inspection_unresolved = True
-                            if scope == 'native-text' and image_detected:
+                            if strict_native and image_detected:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'image_content_not_inspected'})
-                            elif scope == 'native-text' and form_detected:
+                            elif strict_native and form_detected:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'nested_form_outside_scope'})
-                            elif scope == 'native-text' and text_mapping_unresolved:
+                            elif strict_native and text_mapping_unresolved:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'text_mapping_unresolved'})
                             elif object_inspection_unresolved:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'page_object_inspection_unresolved'})
@@ -249,6 +263,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             stage_timings['reading_order'] = perf_counter() - started
         output.put({'sha256': digest.hexdigest(), 'inventory': inventory, 'findings': findings,
                     'stage_timings': stage_timings,
+                    'stage_observations': stage_observations,
                     'page_coverage': page_coverage, 'scope': scope, 'object_fields_error': object_fields_error,
                     'contact_discovery_error': contact_discovery_error, 'overlay_assessment_error': overlay_assessment_error,
                     'reading_order': {'status': order_status, 'sequence': order_sequence, 'alignment': order_alignment,

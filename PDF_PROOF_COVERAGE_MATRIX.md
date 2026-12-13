@@ -1,6 +1,6 @@
 # Inspection profile contract — implementation in progress
 
-Branch: `feat/inspection-coverage-engine`, based on main `2e4ce51`.
+Branch: `feat/inspection-coverage-engine`, now incorporating main `65fad9e` (PR #53).
 This document describes the new explicit profile interface, not a claim that all
 profiles have complete implementations. Existing `--scope` invocations retain
 schema 0.1. Explicit `--profile` invocations emit schema 0.2 with an additive
@@ -10,7 +10,7 @@ schema 0.1. Explicit `--profile` invocations emit schema 0.2 with an additive
 | Profile | Modules | Mandatory stages | Current limitation |
 | --- | --- | --- | --- |
 | native-text | Privacy | Native text | Requires supplied terms; images and unsupported text representations remain incomplete |
-| standard-privacy | Privacy | Native text, object fields | Field traversal still reports limited coverage; incomplete |
+| standard-privacy | Privacy | Native text, object fields | Can complete for strictly supported native pages plus observed selected-field traversal; other content remains excluded |
 | extended-privacy | Privacy | Native text, object fields, contact discovery, overlay assessment | Discovery and overlay coverage remain partial |
 | ocr-assisted | Privacy | Native text, object fields, OCR | Requires local OCR executable and terms; recognition does not prove complete content coverage |
 | pdfua-machine | Accessibility | veraPDF | Explicit pinned validator required; excludes reading order and human accessibility review |
@@ -29,8 +29,9 @@ contradictions between a completed module and its required stage results.
 Each canonical stage has request/applicability/requirement flags, a status,
 reason, evidence provenance, location fields and a duration field. Executed stages carry measured durations, excluding separately timed contact/overlay
 work from native-text time. Unexecuted or aborted stages retain null timing with
-an explicit reason. Native-text page evidence comes from findings and page
-limitations; complete object-level provenance remains unimplemented. Document
+an explicit reason. Stage page evidence is attributed by extractor, with native-text page limitations
+and verified numeric reading-order anchors preserved. Unavailable object-level
+provenance remains explicitly unrecorded. Document
 inspection duration includes worker and validator calls. Remaining provenance
 and applicability gaps are not claimed complete.
 
@@ -48,3 +49,21 @@ or human assistive-technology usability. Schema 0.2 preserves existing document,
 findings, coverage and policy fields, adds `inspection`, and derives module state
 from the selected mandatory stages. Schema-aware consumers should explicitly
 accept 0.2 before using `--profile`.
+
+## Standard privacy scope
+
+`--profile standard-privacy --terms terms.txt` requires both strict supported
+native-text inspection and observed successful traversal of selected reachable
+string fields. The field scope is versioned `selected_reachable_string_fields_v1`:
+document information strings; attachment reference names/descriptions; supported
+annotation fields and rich text; supported link destinations; bookmarks; bounded
+XMP; marked-content replacement text; form values/names/options; and structure
+ActualText/Alt strings. Evidence records the inspected string count and extractor
+source counts, never the strings themselves.
+
+Embedded payloads, prior revisions, unselected dictionary keys, unsupported value
+types and visual-appearance certification are explicitly excluded. This profile
+does not inspect every byte or certify irreversible redaction. A traversal error,
+malformed XML, failed related inventory, image content, unsupported Form or text
+mapping keeps the result incomplete. Extended/combined privacy stages retain
+their broader incomplete outcomes; they are not promoted by the standard scope.

@@ -79,10 +79,10 @@ def main(argv=None):
         expected = set(PROFILES[args.profile])
         if args.checks and set(args.checks.split(',')) != expected:
             parser.error('--checks must match the selected profile modules')
-        if args.scope == 'native-text' and args.profile != 'native-text':
+        if args.scope != 'full' and args.scope != args.profile:
             parser.error('--scope conflicts with the selected profile')
         args.checks = ','.join(sorted(expected))
-        args.scope = 'native-text' if args.profile == 'native-text' else 'full'
+        args.scope = args.profile if args.profile in ('native-text', 'standard-privacy') else 'full'
         if args.profile in ('native-text', 'standard-privacy', 'extended-privacy', 'ocr-assisted') and not args.terms:
             parser.error('selected profile requires a terms file')
         if args.profile == 'ocr-assisted' and not args.ocr:
@@ -216,6 +216,7 @@ def main(argv=None):
     # through inspection.stages; legacy schema 0.1 must retain its contract.
     for document in documents:
         document.pop('stage_timings', None)
+        document.pop('stage_observations', None)
     report = {'schema_version': '0.2' if args.profile else '0.1', 'documents': documents,
               'policy': evaluate(documents, args.fail_on)}
     json_output = json.dumps(report, indent=2, ensure_ascii=False) + '\n'

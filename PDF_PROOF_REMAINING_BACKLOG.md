@@ -12,14 +12,21 @@ blocking-finding precedence, additive schema 0.2 and scoped HTML summary.
 
 Still required before declaring this phase complete:
 
-- Verify stage timing instrumentation under aborted/failed worker scenarios.
-- Propagate verified page/object references into canonical stage evidence.
+- Extend verified page/object references beyond findings and numeric reading-order anchors.
 - Derive applicability from observed representations, including safe evidence
   for genuinely inapplicable stages.
-- Refine standard object-field completion after bounded traversal evidence.
-- Exercise every profile through the installed CLI, including real validator,
-  approved-baseline and OCR combinations.
-- Review and integrate dependencies from open PR #53 after authorized merge.
+
+Verified in this checkpoint:
+
+- Standard privacy derives completion from observed selected-field traversal.
+- All seven profiles are exercised through installed commands, including real
+  veraPDF, an explicitly approved synthetic baseline and real configured OCR.
+- Real English/Hindi and browser OCR execute with local best models.
+- Failed workers retain unknown applicability and unavailable stage timings.
+- PR #53 is merged as main 65fad9e and integrated into this branch; no merge
+  authorization is inferred for PR #54.
+
+Broader field representations remain Phase 3 work.
 
 ## Subsequent phases — ordered dependencies
 

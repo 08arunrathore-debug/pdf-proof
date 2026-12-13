@@ -131,7 +131,11 @@ def render_html(report):
         for module, coverage in doc['coverage'].items():
             parts.append(f'<tr class="module-row"><th scope="row">{label(module)}</th><td>{badge(coverage["status"])}</td><td><code>{text(coverage["reason"])}</code></td></tr>')
             for stage, detail in coverage.get('stages', {}).items():
-                parts.append(f'<tr data-stage="{text(stage)}"><th scope="row" class="stage">{label(stage)}</th><td>{badge(detail["status"])}</td><td><code>{text(detail["reason"])}</code></td></tr>')
+                hint = ''
+                if doc.get('inspection'):
+                    hint = '<small>' + ('Required for profile' if stage in coverage.get('required_stages', [])
+                                       else 'Outside selected profile') + '</small>'
+                parts.append(f'<tr data-stage="{text(stage)}"><th scope="row" class="stage">{label(stage)}{hint}</th><td>{badge(detail["status"])}</td><td><code>{text(detail["reason"])}</code></td></tr>')
         parts.append('</tbody></table></div>')
         if doc.get('page_coverage'):
             parts.append('<h4>Page coverage limitations</h4><ul class="page-coverage">')

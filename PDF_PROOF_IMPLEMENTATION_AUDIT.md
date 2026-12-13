@@ -1,10 +1,10 @@
 # Implementation audit — working record
 
 This audit is **in progress**, not the final repository-wide verdict.
-Baseline: current main `2e4ce51be86541a5087692ce1b07891cea54b3cc`.
-Open implementation dependency: PR #53, head
-`2af2d74091169ef76ac286931969283cef768620`; reviewed separately from main.
-Its green CI does not imply its implementation is already on main.
+Audit starting baseline: main `2e4ce51be86541a5087692ce1b07891cea54b3cc`.
+Dependency update: PR #53 is now merged as main `65fad9e`; its runtime and CI
+changes are incorporated through a merge into the open Phase 1 branch.
+PR #54 remains a draft and is not claimed merged.
 
 ## Confirmed findings
 
@@ -42,3 +42,30 @@ See [coverage contracts](PDF_PROOF_COVERAGE_MATRIX.md) and
 [ordered backlog](PDF_PROOF_REMAINING_BACKLOG.md). Existing historical validation
 records remain evidence for their stated revision, not automatic validation of
 this branch.
+
+## Integrated verification update
+
+The configured local suite passed **309 tests with zero skips** after integrating
+PR #53. Real veraPDF pass/fail and RowSpan controls, real English/Hindi OCR and
+web OCR executed using the existing pinned validator and local best models.
+This is test execution evidence, not an OCR accuracy or universal PDF safety
+percentage. Cross-platform results for the new branch remain subject to CI.
+
+Additional regression coverage separates each extractor's page evidence, copies
+only numeric reading-order references, preserves null timings on worker failure,
+and keeps incomplete profiles incomplete despite confirmed blocking findings.
+
+Standard privacy now derives selected-field completion from observed bounded
+traversal, source counts and error outcomes. Supported clean/leaking native PDFs
+produce 0/1 respectively; malformed XMP and mixed image/text remain 2 with leaks
+retained. The installed CLI passed all 18 legacy/native-profile/standard-profile
+cases, including invalid inputs and mixed batches. The focused real-validator
+and profile run passed 26 tests. Broader representations and the remaining
+phase backlog are not declared complete.
+
+Final integrated verification: 309 passed, zero skipped in 61.34 seconds with
+real validator and OCR paths configured. The rebuilt wheel passed the fresh
+environment smoke test, exact legacy JSON/HTML reference comparison, source
+parity checks and browser upload flow. All seven profiles have installed-command
+coverage; the tagged baseline is explicitly synthetic test approval. Broader
+applicability/provenance and the full repository audit remain open.
