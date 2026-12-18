@@ -1,0 +1,252 @@
+{
+  "cases": 22,
+  "labelled_positive": 11,
+  "labelled_negative": 11,
+  "expected_outcomes_matched": 22,
+  "batch_exit": 2,
+  "scope": "Authored selected-field term presence, not per-occurrence or real-world accuracy",
+  "results": [
+    {
+      "file": "actual-clean.pdf",
+      "sha256": "ceb9f7c292386c97798b041def953c3f8827e9f0577f3ccee0c88e7880a7bb9e",
+      "representation": "actual",
+      "source": "annotation_appearance_actual_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "actual-leaking.pdf",
+      "sha256": "5f9d9dc7f7b396ca078f6f188f97108016ad36c02fa06d3172d2591a4cb581d0",
+      "representation": "actual",
+      "source": "annotation_appearance_actual_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "clipped-clean.pdf",
+      "sha256": "669dd972bb93d12ae59f012dc8cc268ff6170b5c8cd472f017309c569c471b7d",
+      "representation": "clipped",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "clipped-leaking.pdf",
+      "sha256": "e3beb5a8c290d26d68ed66688ab02900a722186bb85d7c92b143bac9b6570a55",
+      "representation": "clipped",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "invisible-clean.pdf",
+      "sha256": "fe487c1d2464ae4868e9c2c19100b664b3a64175579b69d6e1b5d052e99af341",
+      "representation": "invisible",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "invisible-leaking.pdf",
+      "sha256": "3c99f531d488b36feaed01157b907d6403db5816fcafdc6c10ab7901e5deb7af",
+      "representation": "invisible",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "mixed-image-clean.pdf",
+      "sha256": "c72faff55caaafd0d9fbdb6221180f77276494b664379663aaa7235e5cc59e06",
+      "representation": "mixed-image",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 2,
+      "actual_match": false,
+      "actual_exit": 2,
+      "unchanged": true
+    },
+    {
+      "file": "mixed-image-leaking.pdf",
+      "sha256": "a84c243df6230f3826a5585ae5dd333b9b049197ea501c89df328263180e261a",
+      "representation": "mixed-image",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 2,
+      "actual_match": true,
+      "actual_exit": 2,
+      "unchanged": true
+    },
+    {
+      "file": "nested-clean.pdf",
+      "sha256": "01cd7659849f0d3de630d1df45b4b1f5a1173bad905e26897c55d31f7f3643c8",
+      "representation": "nested",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "nested-leaking.pdf",
+      "sha256": "8662d53b85ebd6c7642d390ec9d7dba1d6610f2e3d8dac3d1a575d7dda9dff72",
+      "representation": "nested",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "normal-clean.pdf",
+      "sha256": "6a7697ac29ddd955be97ab78ab57bbfd546c7d20c3bbe8cb76139993c2a5f046",
+      "representation": "normal",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "normal-leaking.pdf",
+      "sha256": "bb034ed7c223d3fd56ce904670a2fdf900aa58179f1ef590d9ba2056841d25a5",
+      "representation": "normal",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "offpage-clean.pdf",
+      "sha256": "eba50432f27cf84c43567706afea39eb2cddf5dd2e08de006e159c97de6b2696",
+      "representation": "offpage",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "offpage-leaking.pdf",
+      "sha256": "0246423a1c339e7dac3bcb0448ce07233f5a552ddb684a80a31129c099de3405",
+      "representation": "offpage",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "optional-clean.pdf",
+      "sha256": "cbc6cfd15bc176eb9ef24c3408134c5d39c8d2ebf43244e3103371c2d7a9a7ac",
+      "representation": "optional",
+      "source": "optional_content_name",
+      "expected_match": false,
+      "standard_privacy_exit": 2,
+      "actual_match": false,
+      "actual_exit": 2,
+      "unchanged": true
+    },
+    {
+      "file": "optional-leaking.pdf",
+      "sha256": "d4265e3bd2779f0175e03f0c44cbb948167dd3c39a15636e70008407fa2717ee",
+      "representation": "optional",
+      "source": "optional_content_name",
+      "expected_match": true,
+      "standard_privacy_exit": 2,
+      "actual_match": true,
+      "actual_exit": 2,
+      "unchanged": true
+    },
+    {
+      "file": "split-clean.pdf",
+      "sha256": "7fa542593aa247c2e6e68ef18992f37d8db0d835b861c1eeac58fc4305cd14f1",
+      "representation": "split",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "split-leaking.pdf",
+      "sha256": "d44bfcca2c7119b1800161096aa0516c067f7fd93d5b1fb1f2878e266711e0b9",
+      "representation": "split",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "states-clean.pdf",
+      "sha256": "7b13c4656f282d743d9d811b3cd089e088b2110222bb10f87dace27514ffea7d",
+      "representation": "states",
+      "source": "annotation_appearance_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "states-leaking.pdf",
+      "sha256": "bd5ffa3bbbe04737fd68b6fa110b6302e5bae92e9d09384e6b1b5c1c88649a1e",
+      "representation": "states",
+      "source": "annotation_appearance_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    },
+    {
+      "file": "xmp-clean.pdf",
+      "sha256": "5c8297dcd47ddfaf54417ce4c72cf6f82ec32f42b54ec0dde906c622b61d68f1",
+      "representation": "xmp",
+      "source": "xmp_mixed_text",
+      "expected_match": false,
+      "standard_privacy_exit": 0,
+      "actual_match": false,
+      "actual_exit": 0,
+      "unchanged": true
+    },
+    {
+      "file": "xmp-leaking.pdf",
+      "sha256": "100088445b1aec206fda8a2b483f3876c82ef5619fda545ae7e3ec6c5aefd254",
+      "representation": "xmp",
+      "source": "xmp_mixed_text",
+      "expected_match": true,
+      "standard_privacy_exit": 1,
+      "actual_match": true,
+      "actual_exit": 1,
+      "unchanged": true
+    }
+  ]
+}

@@ -62,7 +62,7 @@ accept 0.2 before using `--profile`.
 
 `--profile standard-privacy --terms terms.txt` requires both strict supported
 native-text inspection and observed successful traversal of selected reachable
-string fields. The field scope is versioned `selected_reachable_string_fields_v1`:
+string fields. The field scope is versioned `selected_reachable_string_fields_v2`:
 document information strings; attachment reference names/descriptions; supported
 annotation fields and rich text; supported link destinations; bookmarks; bounded
 XMP; marked-content replacement text; form values/names/options; and structure
@@ -75,3 +75,14 @@ does not inspect every byte or certify irreversible redaction. A traversal error
 malformed XML, failed related inventory, image content, unsupported Form or text
 mapping keeps the result incomplete. Extended/combined privacy stages retain
 their broader incomplete outcomes; they are not promoted by the standard scope.
+
+## Selected-field v2 extension
+
+The original eleven families plus annotation appearances and optional-content
+metadata now have separate observations. Supported native appearance states,
+nested Forms and mixed XML values are inspected without pretending their text
+has visible page rectangles. Selected AF metadata is also found on annotations,
+structure elements, reachable XObjects and appearances; payload contents remain
+uninspected. Optional-layer content, unsupported appearance representations and
+unverified bidirectional mapping keep the required check incomplete.
+See [Phase 3 scope, limits and evidence](docs/phase-three-content-coverage.md).

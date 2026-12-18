@@ -6,6 +6,15 @@ Dependency update: PR #53 is now merged as main `65fad9e`; its runtime and CI
 changes are incorporated through a merge into the open Phase 1 branch.
 PR #54 is prepared for review and is not claimed merged.
 
+## Current Phase 3 checkpoint
+
+Current fetched main is `4b3e9cb` (merged PR #54). The earlier branch narrative
+below is historical. PR #55 contains independently verified Phase 2 work and
+remains open for review. This separate Phase 3 branch adds selected-field v2;
+see [capabilities, measured results and exclusions](docs/phase-three-content-coverage.md).
+The broader roadmap and human acceptance gates remain incomplete; no overall
+completion percentage is inferred from these regression results.
+
 ## Confirmed findings
 
 1. The legacy release policy considered only `partial` and `failed` incomplete.
