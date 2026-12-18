@@ -41,7 +41,7 @@ Broader field representations remain Phase 3 work.
 | --- | --- |
 | 2 Validator | Re-run all 297 locked UA-1 cases; retain raw-output parity and unresolved RowSpan discrepancy; inspect official newer-profile support |
 | 3 Content | Representation-by-representation fixtures, inspected-versus-inventoried semantics, cross-object matching and bounded optional-content coverage |
-| 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
+| 4 Redaction | Grouped opaque-path suppression implemented with 16 labelled rotation/clip controls; confirmed matches remain separate. Transparency, image overlays and exact glyph attribution remain partial; see [Phase 4 evidence](docs/phase-four-grouped-redaction.md) |
 | 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
 | 6 Accessibility | Broader supported structure mappings, change explanations, baseline integrity and explicit ambiguity; human AT evidence remains pending |
 | 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
