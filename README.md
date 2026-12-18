@@ -226,3 +226,10 @@ It excludes embedded payloads, prior revisions and unselected representations.
 The percentage is completed mandatory stages divided by mandatory stages, not
 detection accuracy or a document-safety percentage. Incomplete coverage returns
 2 even when a confirmed blocking finding is retained.
+
+Selected-field privacy coverage now includes supported native annotation
+appearances, including inactive widget states, and mixed-content XMP. Findings
+identify stored content and original containers; they do not certify what is
+visible. Optional layers, unsupported appearance content and unverified
+bidirectional mappings remain incomplete. See the
+[Phase 3 coverage and reproducible fixtures](docs/phase-three-content-coverage.md).
