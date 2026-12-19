@@ -82,3 +82,18 @@ Configured local full suite: **320 passed, zero skips, 88.24 seconds**.
 Real veraPDF and English/Hindi OCR were enabled. Fresh wheel/source parity,
 legacy reference reports, installed privacy/accessibility commands and web upload
 smoke passed. Cross-platform CI is recorded separately in the PR.
+
+## CI provisioning follow-up
+
+The macOS real-validator job in run 50436544585 failed before validation: DNS
+resolution for the official pinned installer host failed. The download helper
+now retries transient DNS/connection/timeout/incomplete-read failures and selected
+transient HTTP responses at most four times, with 1/2/4-second backoff.
+Permanent HTTP errors, TLS verification failures and checksum/size mismatches
+still fail. Installer/version/hash pins and all required validation jobs remain
+unchanged. Provisioning is now behind a main guard so its helper can be tested
+without downloading or invoking Java at import.
+
+Fourteen downloader/sequence checks passed. Both real corpus/RowSpan integration
+checks passed in 17.87 seconds. The official endpoint was reachable locally
+after the runner failure. Updated macOS CI remains authoritative for that OS.
