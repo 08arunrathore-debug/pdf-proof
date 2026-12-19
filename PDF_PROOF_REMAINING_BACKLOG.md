@@ -44,7 +44,7 @@ Broader field representations remain Phase 3 work.
 | 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
 | 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
 | 6 Accessibility | Broader supported structure mappings, change explanations, baseline integrity and explicit ambiguity; human AT evidence remains pending |
-| 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
+| 7 Corpus | Conservative source/exact-duplicate partition and supervised-eligibility gate implemented; 3,033-entry metadata inventory verified. Reviewed near-duplicate/license/label provenance and independent holdout results remain; see [Phase 7 evidence](docs/phase-seven-corpus-partitions.md) |
 | 8 Reports | Profile-aware filters, policy examples, schema migration, exact provenance and remediation; retain masking |
 | 9 Frontend | Profile controls, batch/progress/cancel and genuine browser interaction tests at desktop/mobile sizes |
 | 10 Hardening | Peak memory, cancellation, parser limits, temporary cleanup, large/batch throughput and failure isolation |
