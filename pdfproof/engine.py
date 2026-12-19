@@ -297,7 +297,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
         output.put(result)
 
 
-def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, scope='full', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000, ocr=None, ocr_renderer=None, ocr_languages='eng', ocr_data=None):
+def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, scope='full', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000, ocr=None, ocr_renderer=None, ocr_languages='eng', ocr_data=None, ocr_orientations='upright'):
     ctx = multiprocessing.get_context('spawn')
     output = ctx.Queue(maxsize=1)
     process = ctx.Process(target=_inventory, args=(str(path), max_bytes, max_pages, checks, terms, match_mode, baseline, scope, output))
@@ -359,7 +359,7 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
         try:
             stage, observations = inspect_ocr(path, result['inventory']['pages'], terms, match_mode,
                                               ocr, renderer=ocr_renderer, timeout=timeout,
-                                              languages=ocr_languages, data_dir=ocr_data)
+                                              languages=ocr_languages, data_dir=ocr_data, orientations=ocr_orientations)
         except Exception:
             stage, observations = {'status': 'failed', 'reason': 'ocr_output_unresolved'}, []
         result['coverage']['privacy']['stages']['ocr'] = stage

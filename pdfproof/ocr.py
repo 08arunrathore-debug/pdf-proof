@@ -17,8 +17,11 @@ MAX_OUTPUT = 8 * 1024 * 1024
 
 
 def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeout=30,
-                languages='eng', data_dir=None):
+                languages='eng', data_dir=None, orientations='upright'):
     findings = []
+    if orientations not in ('upright', 'quarter-turns'):
+        return {'status': 'failed', 'reason': 'ocr_invalid_orientations'}, findings
+    rotations = (0,) if orientations == 'upright' else (0, 90, 180, 270)
     if not re.fullmatch(r'[a-zA-Z0-9_]+(?:\+[a-zA-Z0-9_]+)*', languages):
         return {'status': 'failed', 'reason': 'ocr_invalid_languages'}, findings
     if data_dir is not None:
@@ -52,29 +55,56 @@ def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeo
                 if rendered.returncode or not image.is_file() or image.stat().st_size > MAX_OUTPUT:
                     stage.update(status='failed', reason='ocr_render_failed')
                     break
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise subprocess.TimeoutExpired('ocr', timeout)
-                with output.open('wb') as stream:
-                    command = [str(executable), str(image), 'stdout', '-l', languages, '--oem', '1']
-                    if data_dir is not None:
-                        command += ['--tessdata-dir', str(data_dir)]
-                    recognized = subprocess.run(
-                        command,
-                        stdout=stream, stderr=subprocess.DEVNULL, timeout=remaining, check=False)
-                if recognized.returncode or output.stat().st_size > MAX_OUTPUT:
-                    stage.update(status='failed', reason='ocr_execution_failed')
-                    break
-                text = output.read_text(encoding='utf-8')
-                for index, count in enumerate(counts(text, terms, match_mode), 1):
-                    if count:
-                        findings.append({
+                page_matches = {}
+                for rotation in rotations:
+                    selected_image = image
+                    if rotation:
+                        from PIL import Image
+                        selected_image = prefix.with_name('rotated.pgm')
+                        with Image.open(image) as original:
+                            rotated = original.rotate(rotation, expand=True, fillcolor=255)
+                            try:
+                                rotated.save(selected_image)
+                            finally:
+                                rotated.close()
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise subprocess.TimeoutExpired('ocr', timeout)
+                    with output.open('wb') as stream:
+                        command = [str(executable), str(selected_image), 'stdout', '-l', languages, '--oem', '1']
+                        if data_dir is not None:
+                            command += ['--tessdata-dir', str(data_dir)]
+                        recognized = subprocess.run(
+                            command, stdout=stream, stderr=subprocess.DEVNULL,
+                            timeout=remaining, check=False)
+                    if recognized.returncode or output.stat().st_size > MAX_OUTPUT:
+                        stage.update(status='failed', reason='ocr_execution_failed')
+                        break
+                    text = output.read_text(encoding='utf-8')
+                    for index, count in enumerate(counts(text, terms, match_mode), 1):
+                        if not count:
+                            continue
+                        # Candidates observe the same page; do not add their
+                        # counts as if rotations were independent occurrences.
+                        if index in page_matches:
+                            finding = page_matches[index]
+                            finding['count'] = max(finding['count'], count)
+                            if orientations != 'upright':
+                                finding['rotation_candidates_degrees'].append(rotation)
+                            continue
+                        finding = {
                             'module': 'privacy', 'rule_id': 'PRIV-OCR-001',
                             'result_type': 'review', 'severity': 'high', 'source': 'rendered_page_ocr',
                             'page': page, 'term_index': index, 'count': count, 'match_mode': match_mode,
                             'bounds': None,
                             'description': 'OCR recognized a possible supplied term in the rendered page.',
-                            'action': 'Review the original page; OCR can misread or miss content.'})
+                            'action': 'Review the original page; OCR can misread or miss content.'}
+                        if orientations != 'upright':
+                            finding['rotation_candidates_degrees'] = [rotation]
+                        page_matches[index] = finding
+                        findings.append(finding)
+                if stage['status'] == 'failed':
+                    break
                 completed += 1
             except subprocess.TimeoutExpired:
                 stage.update(status='failed', reason='ocr_timeout')
@@ -85,6 +115,9 @@ def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeo
             except (OSError, UnicodeError, ValueError):
                 stage.update(status='failed', reason='ocr_output_unresolved')
                 break
+    if orientations != 'upright':
+        stage['orientations'] = orientations
+        stage['rotation_count_policy'] = 'maximum_per_term_per_page; not summed'
     stage['pages_inspected'] = completed
     if stage['status'] == 'partial' and pages > MAX_PAGES:
         stage['reason'] = 'ocr_page_limit'
