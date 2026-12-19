@@ -45,7 +45,7 @@ Broader field representations remain Phase 3 work.
 | 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
 | 6 Accessibility | Broader supported structure mappings, change explanations, baseline integrity and explicit ambiguity; human AT evidence remains pending |
 | 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
-| 8 Reports | Profile-aware filters, policy examples, schema migration, exact provenance and remediation; retain masking |
+| 8 Reports | Script-free document/severity/page/rule/source/type/module-coverage filters implemented; keyboard desktop/mobile checks verified. Pointer-host automation, broader provenance/remediation and complete profile CI examples remain; see [Phase 8 evidence](docs/phase-eight-report-filters.md) |
 | 9 Frontend | Profile controls, batch/progress/cancel and genuine browser interaction tests at desktop/mobile sizes |
 | 10 Hardening | Peak memory, cancellation, parser limits, temporary cleanup, large/batch throughput and failure isolation |
 | 11 Packaging | Fresh-wheel/source parity and real Linux/Windows/macOS validator/OCR checks for the final integrated revision |
