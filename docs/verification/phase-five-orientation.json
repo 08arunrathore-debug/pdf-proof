@@ -1,0 +1,46 @@
+{
+  "synthetic": true,
+  "input_sha256": "2b8cc43d031fd63248578d2c28b15c14251020b00ae61efaa3603b9444e970ba",
+  "unchanged": true,
+  "results": [
+    {
+      "orientations": "upright",
+      "stage": {
+        "status": "partial",
+        "reason": "rendered_pages_ocr_only",
+        "pages_inspected": 1
+      },
+      "findings": []
+    },
+    {
+      "orientations": "quarter-turns",
+      "stage": {
+        "status": "partial",
+        "reason": "rendered_pages_ocr_only",
+        "pages_inspected": 1,
+        "orientations": "quarter-turns",
+        "rotation_count_policy": "maximum_per_term_per_page; not summed"
+      },
+      "findings": [
+        {
+          "module": "privacy",
+          "rule_id": "PRIV-OCR-001",
+          "result_type": "review",
+          "severity": "high",
+          "source": "rendered_page_ocr",
+          "page": 1,
+          "term_index": 1,
+          "count": 1,
+          "match_mode": "exact",
+          "bounds": null,
+          "description": "OCR recognized a possible supplied term in the rendered page.",
+          "action": "Review the original page; OCR can misread or miss content.",
+          "rotation_candidates_degrees": [
+            180,
+            270
+          ]
+        }
+      ]
+    }
+  ]
+}

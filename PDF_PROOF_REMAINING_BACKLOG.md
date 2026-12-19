@@ -42,7 +42,7 @@ Broader field representations remain Phase 3 work.
 | 2 Validator | Re-run all 297 locked UA-1 cases; retain raw-output parity and unresolved RowSpan discrepancy; inspect official newer-profile support |
 | 3 Content | Representation-by-representation fixtures, inspected-versus-inventoried semantics, cross-object matching and bounded optional-content coverage |
 | 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
-| 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
+| 5 OCR | 26 labelled synthetic stress cases, 104 measured configurations, CER/WER/occurrence metrics and optional bounded rotation candidates implemented; real holdouts, automatic deskew and independent engine comparison remain; see [Phase 5 evidence](docs/phase-five-ocr-quality.md) |
 | 6 Accessibility | Broader supported structure mappings, change explanations, baseline integrity and explicit ambiguity; human AT evidence remains pending |
 | 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
 | 8 Reports | Profile-aware filters, policy examples, schema migration, exact provenance and remediation; retain masking |

@@ -226,3 +226,8 @@ It excludes embedded payloads, prior revisions and unselected representations.
 The percentage is completed mandatory stages divided by mandatory stages, not
 detection accuracy or a document-safety percentage. Incomplete coverage returns
 2 even when a confirmed blocking finding is retained.
+
+Optional `--ocr-orientations quarter-turns` checks rendered pages at four
+orientations within the same OCR deadline. Candidate counts are not added
+together. OCR remains review-only and incomplete. See the
+[measured OCR quality and limitations](docs/phase-five-ocr-quality.md).
