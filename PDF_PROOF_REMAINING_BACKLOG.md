@@ -43,7 +43,7 @@ Broader field representations remain Phase 3 work.
 | 3 Content | Representation-by-representation fixtures, inspected-versus-inventoried semantics, cross-object matching and bounded optional-content coverage |
 | 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
 | 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
-| 6 Accessibility | Broader supported structure mappings, change explanations, baseline integrity and explicit ambiguity; human AT evidence remains pending |
+| 6 Accessibility | Masked per-change insertion/removal/replacement/reorder explanations and explicit mixed-change ambiguity implemented; self/swapped/32-page reference controls verified. Broader tag semantics and human AT evidence remain; see [Phase 6 evidence](docs/phase-six-change-explanations.md) |
 | 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
 | 8 Reports | Profile-aware filters, policy examples, schema migration, exact provenance and remediation; retain masking |
 | 9 Frontend | Profile controls, batch/progress/cancel and genuine browser interaction tests at desktop/mobile sizes |

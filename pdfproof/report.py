@@ -119,7 +119,7 @@ def render_html(report):
                              '<div class="table-scroll" role="region" aria-label="Changed block references" tabindex="0"><table><caption>Changed block references</caption>'
                              '<thead><tr><th scope="col">Change</th><th scope="col">Approved export</th><th scope="col">Candidate export</th></tr></thead><tbody>')
                 for change in finding['changes']:
-                    parts.append(f'<tr><th scope="row">{label(change["change"])}</th><td>{refs(change["before"])}</td><td>{refs(change["after"])}</td></tr>')
+                    parts.append(f'<tr><th scope="row">{label(change["change"])}<br><small>{label(change.get("explanation", "unclassified"))}</small></th><td>{refs(change["before"])}</td><td>{refs(change["after"])}</td></tr>')
                 parts.append('</tbody></table></div>')
             if finding.get('bounds'):
                 parts.append('<details class="evidence"><summary>Location evidence · normalized bounds</summary>'
