@@ -120,7 +120,7 @@ Reading-order resolver `tag-order-v7` replaces earlier versions. After human rev
 
 ## Engineering case study
 
-For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.netlify.app/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.netlify.app/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
+For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.arunlabs.co.in/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.arunlabs.co.in/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
 
 
 ## Public corpus audit and optional OCR
