@@ -226,3 +226,20 @@ It excludes embedded payloads, prior revisions and unselected representations.
 The percentage is completed mandatory stages divided by mandatory stages, not
 detection accuracy or a document-safety percentage. Incomplete coverage returns
 2 even when a confirmed blocking finding is retained.
+
+### Local batch review (Phase 9)
+
+The browser UI accepts up to 20 PDFs per batch (20 MiB each) and runs one local
+check at a time. Choose one of the seven inspection profiles or select **Custom**
+to set modules and scope. Each file receives an independent outcome and
+sanitized HTML/JSON report; unreadable documents do not stop the batch. You can
+filter outcomes, retry failed/cancelled files and cancel the active check plus
+remaining work. Cancellation removes private temporary data and does not turn
+an incomplete check into a pass. Reports stay local until the server stops.
+
+Sensitive terms are cleared after each batch. Re-enter them before retrying.
+Only OCR languages configured when starting the server can be selected. Progress
+is per document, not per page. Page previews and clickable PDF coordinates are
+not implemented. Automated Chromium coverage exercises desktop and mobile
+workflows but does not replace screen-reader or human acceptance review. See the
+[Phase 9 workflow record](docs/phase-nine-frontend-workflow.md).
