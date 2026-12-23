@@ -110,3 +110,50 @@ def test_orientation_failure_retains_prior_review_item(tmp_path,monkeypatch):
     stage,findings=inspect_ocr(tmp_path/'source.pdf',1,['PRIVATE'],'exact','ocr',renderer='renderer',orientations='quarter-turns')
     assert stage['reason']=='ocr_timeout' and stage['pages_inspected']==0
     assert len(findings)==1 and findings[0]['count']==1
+
+
+@pytest.mark.parametrize('save_failure', [False, True])
+def test_rotation_closes_owned_image_stream_before_cleanup(tmp_path, monkeypatch, save_failure):
+    import subprocess
+    import tempfile
+    from PIL import Image
+    from pdfproof.ocr import inspect_ocr
+
+    streams = []
+    image_open = Image.open
+    temporary_directory = tempfile.TemporaryDirectory
+
+    def tracked_open(source, *args, **kwargs):
+        # A path lets the decoder retain ownership of an open backing file.
+        assert hasattr(source, 'read')
+        streams.append(source)
+        return image_open(source, *args, **kwargs)
+
+    class StrictCleanup(temporary_directory):
+        def __exit__(self, *args):
+            assert streams and all(stream.closed for stream in streams)
+            return super().__exit__(*args)
+
+    def run(command, **kwargs):
+        if command[0] == 'renderer':
+            Path(command[-1] + '.pgm').write_bytes(b'P5\n2 1\n255\n\xff\xff')
+        else:
+            assert all(stream.closed for stream in streams)
+            kwargs['stdout'].write(b'PRIVATE')
+        return subprocess.CompletedProcess(command, 0)
+
+    def failed_save(*args, **kwargs):
+        raise OSError('synthetic save failure')
+
+    monkeypatch.setattr(Image, 'open', tracked_open)
+    monkeypatch.setattr('pdfproof.ocr.tempfile.TemporaryDirectory', StrictCleanup)
+    monkeypatch.setattr('pdfproof.ocr.subprocess.run', run)
+    if save_failure:
+        monkeypatch.setattr(Image.Image, 'save', failed_save)
+    stage, findings = inspect_ocr(
+        tmp_path / 'source.pdf', 1, ['PRIVATE'], 'exact', 'ocr',
+        renderer='renderer', orientations='quarter-turns')
+    assert len(streams) == (1 if save_failure else 3)
+    assert stage['reason'] == ('ocr_output_unresolved' if save_failure else 'rendered_pages_ocr_only')
+    assert stage['pages_inspected'] == (0 if save_failure else 1)
+    assert len(findings) == 1  # Earlier upright findings survive a later failure.

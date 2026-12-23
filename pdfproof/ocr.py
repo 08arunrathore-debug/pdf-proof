@@ -61,12 +61,16 @@ def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeo
                     if rotation:
                         from PIL import Image
                         selected_image = prefix.with_name('rotated.pgm')
-                        with Image.open(image) as original:
-                            rotated = original.rotate(rotation, expand=True, fillcolor=255)
-                            try:
-                                rotated.save(selected_image)
-                            finally:
-                                rotated.close()
+                        # Own the stream explicitly: Pillow's PGM decoder can
+                        # retain its backing file after the image context exits.
+                        # Windows requires that handle closed before cleanup.
+                        with image.open('rb') as image_stream:
+                            with Image.open(image_stream) as original:
+                                rotated = original.rotate(rotation, expand=True, fillcolor=255)
+                                try:
+                                    rotated.save(selected_image)
+                                finally:
+                                    rotated.close()
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         raise subprocess.TimeoutExpired('ocr', timeout)

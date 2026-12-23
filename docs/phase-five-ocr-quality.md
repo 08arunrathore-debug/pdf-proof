@@ -127,3 +127,22 @@ checks passed. An earlier unconfigured focused run skipped the two existing
 real OCR tests because their environment variables were absent; the configured
 full run executed them. No failed cases or missing occurrences were removed.
 Fresh-wheel verification is recorded in the PR after completion.
+
+
+## Windows CI follow-up
+
+The Python 3.11 and 3.13 Windows jobs in run 50436191982 both failed while
+removing a temporary `page.pgm`: Pillow retained the PGM backing file after
+its image context exited. Rotation now explicitly owns the input binary stream
+and closes it before OCR continues or temporary-directory cleanup begins.
+Cleanup errors are not suppressed, and the tests remain enabled on Windows.
+
+Two regression cases use a real tiny PGM and assert closed streams before OCR
+and directory cleanup, covering successful rotations and a save failure. The
+failure case also preserves the earlier upright review finding. The original
+timeout and deduplication tests remain in place. The focused quality suite
+passes all 13 tests. The configured full suite passes **327 tests, zero skips,
+65.91 seconds**, including real veraPDF and English/Hindi OCR. Fresh-wheel
+installation, CLI/web smoke, source parity,
+and the real rotated-image control also pass locally. Windows confirmation is
+left to the new hosted CI run; local Linux results do not substitute for it.
