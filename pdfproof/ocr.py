@@ -42,6 +42,9 @@ def inspect_ocr(path, pages, terms, match_mode, executable, renderer=None, timeo
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired('ocr', timeout)
                 image = prefix.with_suffix('.pgm')
+                # A successful exit is not evidence of fresh output. Never scan
+                # an earlier page's raster if this render writes nothing.
+                image.unlink(missing_ok=True)
                 command = ([str(renderer), '-f', str(page), '-l', str(page), '-singlefile',
                             '-scale-to', '2400', '-gray', str(Path(path).resolve()), str(prefix)]
                            if renderer is not None else
