@@ -47,7 +47,7 @@ Broader field representations remain Phase 3 work.
 | 8 Reports | Script-free document/severity/page/rule/source/type/module-coverage filters implemented; keyboard desktop/mobile checks verified. Pointer-host automation, broader provenance/remediation and complete profile CI examples remain; see [Phase 8 evidence](docs/phase-eight-report-filters.md) |
 | 9 Frontend | Seven profiles, batch/per-document progress, subprocess cancellation and cleanup, retry, report filtering/download, keyboard/preferences/responsive controls, and real Chromium desktop/mobile interactions implemented. Page preview/navigation and page-level progress remain unsupported |
 | 10 Hardening | Peak memory, cancellation, parser limits, temporary cleanup, large/batch throughput and failure isolation |
-| 11 Packaging | Fresh-wheel/source parity and real Linux/Windows/macOS validator/OCR checks for the final integrated revision |
+| 11 Packaging | Implemented a no-network `pdfproof doctor`, clean-wheel doctor/UI smoke and exact install handoff. The wheel remains the supported pilot format; no external OCR/veraPDF/models are bundled. Hosted Windows/macOS validation and distribution notice review remain pending |
 | 12 Handoff | Guides/templates/acceptance evidence with customer interviews, live exports, AT review and paid pilot explicitly human-dependent |
 
 Phase 9 was merged in PR #63; see [the frontend workflow record](docs/phase-nine-frontend-workflow.md).

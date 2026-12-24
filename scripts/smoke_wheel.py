@@ -30,6 +30,14 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
     report = work / 'report.json'
     html = work / 'report.html'
     command = env / ('Scripts/pdfproof.exe' if os.name == 'nt' else 'bin/pdfproof')
+    doctor = subprocess.run([str(command), 'doctor', '--json'], cwd=work,
+                            capture_output=True, text=True, check=False)
+    if doctor.returncode != 0:
+        raise SystemExit('Installed doctor did not recognize the clean core environment')
+    doctor_report = json.loads(doctor.stdout)
+    if (doctor_report.get('schema_version') != '1.0' or doctor_report.get('status') != 'ready'
+            or {item['name'] for item in doctor_report['core']} != {'pikepdf', 'pypdfium2'}):
+        raise SystemExit('Installed doctor returned an unexpected core dependency report')
     result = subprocess.run([str(command), 'check', str(work / 'fixtures' / 'approved.pdf'),
                              '--checks', 'privacy', '--out', str(report), '--html', str(html)], cwd=work)
     if result.returncode != 2:
