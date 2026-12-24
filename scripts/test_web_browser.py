@@ -18,6 +18,7 @@ import pikepdf
 from playwright.sync_api import expect, sync_playwright
 
 from pdfproof import web
+from pdfproof.report import render_html
 from spike.fixtures import SECRET
 
 
@@ -133,6 +134,80 @@ def exercise(browser, origin, work, viewport):
             'external_requests': len(external), 'javascript_errors': len(errors)}
 
 
+
+def exercise_report_filters(browser, root, viewport):
+    """Exercise offline display filters and the filtered-print warning."""
+    data = json.loads((root / 'docs/sample-native-text.json').read_text(encoding='utf-8'))
+    doc = data['documents'][0]
+    doc['file'] = 'synthetic-filter-controls.pdf'
+    doc['findings'] = [
+        {'rule_id': 'PRIV-TERM-001', 'module': 'privacy',
+         'result_type': 'confirmed_match', 'severity': 'high',
+         'source': 'page_text', 'page': 1},
+        {'rule_id': 'A11Y-TAGS-001', 'module': 'accessibility',
+         'result_type': 'review', 'severity': 'medium',
+         'source': 'catalog', 'page': None},
+    ]
+    data['policy'].update(status='incomplete', blocking_findings=True)
+    context = browser.new_context(viewport=viewport, offline=True, reduced_motion='reduce')
+    try:
+        page = context.new_page()
+        requests, errors = [], []
+        page.on('request', lambda request: requests.append(request.url))
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.set_content(render_html(data), wait_until='domcontentloaded')
+        visible = page.locator('.finding:visible')
+        warning = page.locator('.print-filter-warning')
+        policy = page.locator('.policy')
+        totals = page.get_by_role('group', name='Findings: 2.')
+        expect(visible).to_have_count(2)
+        expect(warning).not_to_be_visible()
+
+        # Native keyboard interaction stays usable at both viewport sizes.
+        source = page.get_by_text('Source', exact=True).and_(page.locator('summary'))
+        source.focus()
+        page.keyboard.press('Space')
+        page.get_by_label('catalog', exact=True).focus()
+        page.keyboard.press('Space')
+        expect(visible).to_have_count(1)
+        severity = page.get_by_text('Severity', exact=True).and_(page.locator('summary'))
+        severity.focus()
+        page.keyboard.press('Space')
+        page.get_by_label('high', exact=True).focus()
+        page.keyboard.press('Space')
+        expect(visible).to_have_count(0)
+        expect(policy).to_have_attribute('data-policy', 'incomplete')
+        expect(totals).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        expect(warning).not_to_be_visible()
+
+        # The controls are hidden in print, but active filtering must be
+        # disclosed on the printed report itself.
+        page.emulate_media(media='print')
+        expect(page.locator('.report-filters')).not_to_be_visible()
+        expect(warning).to_be_visible()
+        expect(visible).to_have_count(0)
+        expect(policy).to_have_attribute('data-policy', 'incomplete')
+        expect(totals).to_be_visible()
+
+        page.emulate_media(media='screen')
+        page.get_by_role('button', name='Reset filters').focus()
+        page.keyboard.press('Enter')
+        expect(visible).to_have_count(2)
+        page.emulate_media(media='print')
+        expect(warning).not_to_be_visible()
+        expect(visible).to_have_count(2)
+        expect(policy).to_have_attribute('data-policy', 'incomplete')
+        expect(totals).to_be_visible()
+        assert not requests and not errors, (requests, errors)
+        return {'viewport': viewport, 'source_and_severity_intersection': True,
+                'reset_restores_all': True, 'filtered_print_warning': True,
+                'unfiltered_print_no_warning': True, 'release_policy_unchanged': True,
+                'external_requests': len(requests), 'javascript_errors': len(errors)}
+    finally:
+        context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path)
@@ -176,8 +251,10 @@ def main():
                     with sync_playwright() as playwright:
                         browser = playwright.chromium.launch()
                         try:
-                            results = [run_viewport(browser, server, viewport) for viewport in
-                                       ({'width': 1200, 'height': 900}, {'width': 390, 'height': 844})]
+                            viewports = ({'width': 1200, 'height': 900}, {'width': 390, 'height': 844})
+                            results = [run_viewport(browser, server, viewport) for viewport in viewports]
+                            report_filter_results = [exercise_report_filters(browser, root, viewport)
+                                                     for viewport in viewports]
                         finally:
                             browser.close()
                 finally:
@@ -187,7 +264,8 @@ def main():
             web.run_check = real_run
         assert all(hashlib.sha256((work / name).read_bytes()).hexdigest() == sha for name, sha in originals.items())
         evidence = {'synthetic_only': True, 'engine': 'chromium', 'originals_unchanged': True,
-                    'cancellation_control': 'declared slow subprocess; retry uses real CLI', 'results': results}
+                    'cancellation_control': 'declared slow subprocess; retry uses real CLI', 'results': results,
+                    'report_filter_results': report_filter_results}
         if args.out:
             args.out.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
         print('Chromium desktop/mobile workflow controls passed; original hashes unchanged.')
