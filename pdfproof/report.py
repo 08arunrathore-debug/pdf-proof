@@ -32,6 +32,7 @@ TITLES = {
     'PRIV-TERM-001': 'Sensitive term found in page text',
     'PRIV-OVERLAY-001': 'An overlay overlaps matched text',
     'PRIV-OVERLAY-002': 'A painted path may overlap matched text',
+    'PRIV-OVERLAY-003': 'Overlapping painted paths may obscure matched text',
     'PRIV-CONTACT-001': 'Potential contact detail',
     'A11Y-ORDER-001': 'Tagged reading order or content changed',
     'A11Y-ORDER-002': 'Repeated blocks need alignment review',
