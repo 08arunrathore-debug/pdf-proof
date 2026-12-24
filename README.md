@@ -234,6 +234,11 @@ visible. Optional layers, unsupported appearance content and unverified
 bidirectional mappings remain incomplete. See the
 [Phase 3 coverage and reproducible fixtures](docs/phase-three-content-coverage.md).
 
+Optional `--ocr-orientations quarter-turns` checks rendered pages at four
+orientations within the same OCR deadline. Candidate counts are not added
+together. OCR remains review-only and incomplete. See the
+[measured OCR quality and limitations](docs/phase-five-ocr-quality.md).
+
 ### Local batch review (Phase 9)
 
 The browser UI accepts up to 20 PDFs per batch (20 MiB each) and runs one local

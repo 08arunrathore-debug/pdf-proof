@@ -45,6 +45,8 @@ def main(argv=None):
     check.add_argument('--ocr', type=Path, help='optional local Tesseract executable for rendered-page review')
     check.add_argument('--ocr-renderer', type=Path, help='optional local pdftoppm override (default: isolated bundled PDFium)')
     check.add_argument('--ocr-languages', default='eng', help='local Tesseract languages, e.g. eng+hin')
+    check.add_argument('--ocr-orientations', choices=['upright', 'quarter-turns'], default='upright',
+                       help='Optional bounded four-orientation OCR; increases work within the same deadline')
     check.add_argument('--ocr-data', type=Path, help='local tessdata directory; supports tessdata_best models')
     check.add_argument('--verapdf', type=Path, help='path to veraPDF 1.30.4 executable (PDF/UA-1)')
     check.add_argument('--baseline-approval', type=Path, help='approval manifest for the baseline PDF')
@@ -110,7 +112,7 @@ def main(argv=None):
         parser.error('--ocr requires privacy in full scope')
     if args.ocr_renderer and not args.ocr:
         parser.error('--ocr-renderer requires --ocr')
-    if (args.ocr_data or args.ocr_languages != 'eng') and not args.ocr:
+    if (args.ocr_data or args.ocr_languages != 'eng' or args.ocr_orientations != 'upright') and not args.ocr:
         parser.error('--ocr-data and --ocr-languages require --ocr')
     if args.baseline_approval and not args.baseline:
         parser.error('--baseline-approval requires --baseline')
@@ -158,7 +160,8 @@ def main(argv=None):
         except (OSError, UnicodeError, ValueError, KeyError, TypeError):
             parser.error('baseline approval is unreadable or incompatible')
     ocr_options = {'ocr': args.ocr, 'ocr_renderer': args.ocr_renderer,
-                   'ocr_languages': args.ocr_languages, 'ocr_data': args.ocr_data} if args.ocr else {}
+                   'ocr_languages': args.ocr_languages, 'ocr_data': args.ocr_data,
+                   'ocr_orientations': args.ocr_orientations} if args.ocr else {}
     documents = []
     durations = []
     for p in files:
