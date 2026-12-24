@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "scope": "Declared metadata and review contract; PDF bytes not read or verified",
+  "grouping": "whole source family plus transitive exact-hash unions; reviewer must resolve cross-source near-duplicates",
+  "entries": 3033,
+  "unique_declared_hashes": 2986,
+  "duplicate_source_entries": 47,
+  "family_groups": 7,
+  "partition_counts": {
+    "quarantine": 3033
+  },
+  "sources_manifest_sha256": "16c6a8971ac81e3ba926f29e2777596e005ca19eaaabe18473c29fe9758cfc40",
+  "review_manifest_sha256": "1d420073af92b77103b2a83a67b03319944266f14a5a8bd5fdfba0e0437e97c3",
+  "review_control": "Explicitly empty review manifest; no reviewed partitions claimed"
+}
