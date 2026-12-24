@@ -142,7 +142,7 @@ def test_standard_scope_completes_only_with_observed_field_traversal(fixture, ex
     fields = next(s for s in doc['inspection']['stages'] if s['stage'] == 'object_fields')
     assert fields['status'] == 'completed'
     evidence = fields['evidence']['inspection']
-    assert evidence['scope'] == 'selected_reachable_string_fields_v1'
+    assert evidence['scope'] == 'selected_reachable_string_fields_v2'
     assert evidence['strings_inspected'] == sum(evidence['sources'].values())
     assert 'embedded_payloads' in evidence['exclusions']
     assert 'stage_observations' not in doc

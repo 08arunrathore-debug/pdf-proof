@@ -78,10 +78,21 @@ def partition(sources, review):
 
 
 def valid_labels(labels):
-    return (isinstance(labels,list) and bool(labels) and all(
-        isinstance(r,dict) and isinstance(r.get('rule_id'),str) and bool(r['rule_id'])
-        and type(r.get('expected')) is bool and declared(r.get('provenance'))
-        and declared(r.get('reviewer')) for r in labels))
+    if not isinstance(labels,list) or not labels:
+        return False
+    rules=set()
+    for r in labels:
+        if (not isinstance(r,dict) or not declared(r.get('rule_id'))
+                or type(r.get('expected')) is not bool
+                or not declared(r.get('provenance')) or not declared(r.get('reviewer'))):
+            return False
+        rule=r['rule_id'].strip()
+        # One reviewed outcome per rule: duplicate or conflicting labels
+        # cannot silently qualify a family for independent metrics.
+        if rule in rules:
+            return False
+        rules.add(rule)
+    return True
 
 
 def main():
@@ -89,8 +100,11 @@ def main():
     parser.add_argument('sources',type=Path);parser.add_argument('--review',required=True,type=Path)
     parser.add_argument('--out',required=True,type=Path)
     args=parser.parse_args()
-    if args.out.resolve() in (args.sources.resolve(),args.review.resolve()):parser.error('output would overwrite input')
     try:
+        if any(args.out.resolve()==p.resolve() or
+               (args.out.exists() and p.exists() and args.out.samefile(p))
+               for p in (args.sources,args.review)):
+            parser.error('output would overwrite input')
         if max(args.sources.stat().st_size,args.review.stat().st_size)>16*1024*1024:raise ValueError('metadata size limit')
         result=partition(json.loads(args.sources.read_text()),json.loads(args.review.read_text()))
     except (ValueError,TypeError,KeyError,OSError):parser.exit(2,'Corpus metadata/review invalid; no partition published.\n')

@@ -54,3 +54,41 @@ def test_hash_validation_and_stable_order():
     rows=[row('b','b'),row('a','a')]
     a=partition(rows,{'schema_version':1});b=partition(list(reversed(rows)),{'schema_version':1})
     assert sorted(a['records'],key=lambda r:r['sha256'])==sorted(b['records'],key=lambda r:r['sha256'])
+
+
+@pytest.mark.parametrize('duplicate_expected', [False, True])
+def test_duplicate_rule_labels_quarantine_even_if_outcomes_agree(duplicate_expected):
+    first=labels()[0]
+    other={**first,'expected':duplicate_expected}
+    result=partition([row('a','a')],{'schema_version':1,'sources':{'a':reviewed('holdout','unseen')},
+        'labels':{'a'*64:[first,other]}})
+    assert result['partition_counts']=={'quarantine':1}
+    assert result['records'][0]['eligibility_reason']=='ground_truth_unreviewed'
+    assert not result['records'][0]['eligible_for_supervised_metrics']
+
+
+def test_distinct_reviewed_rules_remain_eligible_and_blank_rule_fails():
+    first=labels()[0]
+    reviewed_source={'a':reviewed('holdout','unseen')}
+    for rule,expected in [('TEST-002',{'holdout':1}),('   ',{'quarantine':1}),(' TEST-001 ',{'quarantine':1})]:
+        result=partition([row('a','a')],{'schema_version':1,'sources':reviewed_source,
+            'labels':{'a'*64:[first,{**first,'rule_id':rule}]}})
+        assert result['partition_counts']==expected
+
+
+@pytest.mark.parametrize('aliased_input',['sources','review'])
+def test_cli_rejects_hardlinked_output_without_overwriting_input(tmp_path,monkeypatch,aliased_input):
+    import json
+    import os
+    from scripts.corpus_partitions import main
+    sources=tmp_path/'sources.json';review=tmp_path/'review.json';out=tmp_path/'out.json'
+    sources.write_text(json.dumps([row('a','a')]))
+    review.write_text(json.dumps({'schema_version':1,'sources':{'a':reviewed()},
+        'labels':{'a'*64:labels()}}))
+    before=(sources.read_bytes(),review.read_bytes())
+    os.link(sources if aliased_input=='sources' else review,out)
+    monkeypatch.setattr('sys.argv',['corpus_partitions',str(sources),'--review',str(review),'--out',str(out)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code==2
+    assert (sources.read_bytes(),review.read_bytes())==before
