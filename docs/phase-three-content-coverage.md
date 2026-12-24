@@ -1,9 +1,13 @@
 # Phase 3 — selected PDF content coverage
 
-Base: main `4b3e9cb`. Phase 2 is independently reviewed in
-[PR #55](https://github.com/08arunrathore-debug/pdf-proof/pull/55); its validator
-implementation is not copied into this phase branch. Merge and verify the phases
-in dependency order. This change preserves all seven profiles, read-only input
+Original base: main `4b3e9cb`. Phase 2 was independently reviewed in
+[PR #55](https://github.com/08arunrathore-debug/pdf-proof/pull/55) and merged
+at `d03d256` after all ten integrated CI jobs passed. The prepared Phase 3
+integration incorporates that exact validator tree and the previously merged
+Phase 9 workflow. Pre-integration evidence below remains historical; this
+candidate passed 391 local tests with five optional integration skips and a
+fresh installed-wheel smoke. Hosted integrated checks are still required.
+Merge and verify the remaining phases in dependency order. This change preserves all seven profiles, read-only input
 handling, local execution, masking and independent module selection.
 
 ## Implemented extension
