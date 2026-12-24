@@ -65,7 +65,8 @@ human and distribution gates are satisfied.
 ## Phase 10 reliability measurements
 
 The original four-fixture benchmark is retained as a labeled correctness
-control. The expanded, optional [resource benchmark](verification/phase-ten-resource-benchmark.json)
+control. The expanded, optional [historical resource benchmark](verification/phase-ten-resource-benchmark.json),
+with a separate [integrated qualification run](verification/phase-ten-integrated-resource-benchmark.json),
 adds page-count, nested tagged, table, image, mixed-batch and configured OCR
 workloads. It reports process-tree RSS and temporary size sampled every 20 ms,
 wall and stage timings, exact tool versions and input hashes. A run is a host

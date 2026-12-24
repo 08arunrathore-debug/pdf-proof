@@ -17,7 +17,7 @@ PROFILES = {
 STATES = {'completed', 'partial', 'failed', 'unsupported', 'skipped', 'not_requested'}
 PROFILE_SCOPES = {
     'native-text': 'Supplied terms in supported native page text only; metadata, fields, OCR and prior revisions are excluded.',
-    'standard-privacy': 'Supplied terms in strictly supported native page text and selected reachable string fields v1 only; embedded payloads, prior revisions, unselected keys/value types and visual redaction certification are excluded.',
+    'standard-privacy': 'Supplied terms in strictly supported native page text and selected reachable string fields v2, including supported native annotation appearances; optional-layer content, embedded payloads, prior revisions, unselected keys/value types and visual redaction certification are excluded.',
     'extended-privacy': 'Supported privacy extractors and limited contact/overlay observations; unsupported representations remain incomplete.',
     'ocr-assisted': 'Native text, selected fields and local rendered-page OCR; OCR findings require review and do not prove exhaustive recognition.',
     'pdfua-machine': 'Pinned PDF/UA-1 machine rules only; human accessibility review and reading-order approval are excluded.',

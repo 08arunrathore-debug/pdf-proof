@@ -2,6 +2,10 @@
 
 import hashlib
 import io
+import multiprocessing
+import os
+import signal
+import time
 import json
 import queue
 import subprocess
@@ -179,3 +183,33 @@ def test_worker_termination_race_with_natural_exit_is_not_reported_as_failure():
     process = RacingProcess()
     assert engine.stop_worker(process) is False
     assert process.joined
+
+def _wait_for_stop(ready):
+    # Exercise a real child that ignores the graceful signal on POSIX.
+    if os.name != 'nt':
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    ready.set()
+    while True:
+        time.sleep(.1)
+
+
+def test_real_worker_shutdown_is_bounded_and_reaps_child(monkeypatch):
+    ctx = multiprocessing.get_context('spawn')
+    ready = ctx.Event()
+    process = ctx.Process(target=_wait_for_stop, args=(ready,))
+    process.start()
+    try:
+        assert ready.wait(15), 'spawned synthetic worker did not start'
+        monkeypatch.setattr(engine, 'WORKER_TERMINATE_GRACE_SECONDS', .2)
+        started = time.monotonic()
+        assert engine.stop_worker(process) is False
+        assert time.monotonic() - started < 5
+        assert not process.is_alive()
+        assert process.exitcode is not None
+        if os.name != 'nt':
+            assert process.exitcode == -signal.SIGKILL
+    finally:
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=5)
+        process.close()

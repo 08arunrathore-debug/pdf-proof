@@ -96,7 +96,7 @@ def _write_image(path, page_count, edge):
 
 
 def _write_ocr_image(path, image_source):
-    # Pillow is part of the optional benchmark extra and used only for this path.
+    # Pillow is already a pikepdf runtime dependency; use only the fixed synthetic fixture here.
     from PIL import Image
     with Image.open(image_source) as source:
         image = source.convert('L')
@@ -113,6 +113,23 @@ def _write_ocr_image(path, image_source):
     pdf.save(path)
     image.close()
     pdf.close()
+
+
+def check_report_masking(output, term):
+    """Require both generated report formats to omit the supplied raw sentinel."""
+    for report_name in ('report.json', 'report.html'):
+        if term in (output / report_name).read_text(encoding='utf-8'):
+            raise RuntimeError('Synthetic supplied term leaked into report evidence')
+
+
+def verify_input_hashes(inputs, hashes):
+    """Check every generated PDF (including batch copies and malformed controls)."""
+    observed = {path.relative_to(inputs).as_posix() for path in inputs.rglob('*.pdf')}
+    if observed != set(hashes):
+        raise RuntimeError('Generated benchmark PDF inventory changed')
+    if any(hashlib.sha256((inputs / name).read_bytes()).hexdigest() != expected
+           for name, expected in hashes.items()):
+        raise RuntimeError('A generated input changed during inspection')
 
 
 def generate_workloads(directory, scale=1, image_edge=1400):
@@ -287,6 +304,7 @@ def main(argv=None):
             raise RuntimeError('Synthetic tagged-order baseline approval failed')
         hashes = {item['name']: hashlib.sha256((inputs / item['file']).read_bytes()).hexdigest()
                   for item in workloads}
+        input_file_hashes = {item['file']: hashes[item['name']] for item in workloads}
         rows = []
         for item in workloads:
             file = inputs / item['file']
@@ -308,8 +326,7 @@ def main(argv=None):
                             raise RuntimeError('{} / {} did not produce a report (exit={}, timeout={}, entries={})'.format(item['name'], profile, measured['exit_code'], measured['timed_out'], sorted(path.name for path in output.iterdir())))
                         report = json.loads(report_path.read_text(encoding='utf-8'))
                         document = report['documents'][0]
-                        if 'NEVER-PRESENT-PRIVATE-CONTROL' in report_path.read_text(encoding='utf-8'):
-                            raise RuntimeError('Synthetic supplied term leaked into JSON evidence')
+                        check_report_masking(output, 'NEVER-PRESENT-PRIVATE-CONTROL')
                         if document.get('sha256') != hashes[item['name']]:
                             raise RuntimeError('Input fingerprint changed or did not match the benchmark fixture')
                         expected_code = 2 if profile in ('combined', 'tagged-order') or item['kind'] == 'image_content' else 0
@@ -338,6 +355,7 @@ def main(argv=None):
             _write_ocr_image(scan, image_path)
             file_hash = hashlib.sha256(scan.read_bytes()).hexdigest()
             hashes['ocr-image-only'] = file_hash
+            input_file_hashes[scan.name] = file_hash
             ocr_terms = work / 'ocr-terms.txt'
             ocr_terms.write_text('Invoice 7294', encoding='utf-8')
             repetitions = []
@@ -359,10 +377,8 @@ def main(argv=None):
                         raise RuntimeError('OCR-assisted workload did not produce a report')
                     report = json.loads(report_path.read_text(encoding='utf-8'))
                     document = report['documents'][0]
-                    rendered = (report_path.read_text(encoding='utf-8')
-                                + (output / 'report.html').read_text(encoding='utf-8'))
-                    if (document.get('sha256') != file_hash or measured['exit_code'] != 2
-                            or 'Invoice 7294' in rendered):
+                    check_report_masking(output, 'Invoice 7294')
+                    if (document.get('sha256') != file_hash or measured['exit_code'] != 2):
                         raise RuntimeError('OCR workload outcome, masking or input fingerprint was unexpected')
                     inspection_seconds = document.get('inspection', {}).get('duration_seconds')
                     measured.update(profile='ocr-assisted', workload='ocr-image-only', pages=1,
@@ -387,6 +403,8 @@ def main(argv=None):
         for item in batch_items:
             (batch_dir / item['file']).write_bytes((inputs / item['file']).read_bytes())
         (batch_dir / 'malformed.pdf').write_bytes(b'not a PDF')
+        for batch_file in batch_dir.glob('*.pdf'):
+            input_file_hashes[batch_file.relative_to(inputs).as_posix()] = hashlib.sha256(batch_file.read_bytes()).hexdigest()
         batch_rows = []
         for run_index in range(args.repeats):
             output = work / f'batch-{run_index}'
@@ -398,7 +416,8 @@ def main(argv=None):
                            '--out', str(output / 'report.json'), '--html', str(output / 'report.html')]
                 measured = run_case(command, environment, tmp, args.timeout * len(batch_items) + 30)
                 report = json.loads((output / 'report.json').read_text(encoding='utf-8'))
-                if (len(report['documents']) != len(batch_items) + 1 or measured['exit_code'] != 2
+                check_report_masking(output, 'NEVER-PRESENT-PRIVATE-CONTROL')
+                if (measured['timed_out'] or len(report['documents']) != len(batch_items) + 1 or measured['exit_code'] != 2
                         or not any(doc.get('error') == 'unreadable_or_invalid_pdf'
                                    for doc in report['documents'])):
                     raise RuntimeError('Batch failure isolation or incomplete exit 2 did not hold')
@@ -408,14 +427,13 @@ def main(argv=None):
                                 readable_document_count=len(batch_items), malformed_document_count=1)
                 measured['seconds_per_page'] = round(measured['wall_seconds'] / measured['pages'], 6)
                 batch_rows.append(measured)
-        unchanged = all(hashlib.sha256((inputs / item['file']).read_bytes()).hexdigest() == hashes[item['name']]
-                        for item in workloads)
-        if not unchanged:
-            raise RuntimeError('A generated input changed during inspection')
-        result = {'schema_version': '1.0',
+        verify_input_hashes(inputs, input_file_hashes)
+        unchanged = True
+        result = {'schema_version': '1.1',
                   'scope': 'synthetic generated stress workloads only; sampled resources are lower bounds; not customer performance claims',
                   'revision': subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=root, capture_output=True,
                                              text=True, check=True).stdout.strip(),
+                  'source_tree': subprocess.run(['git', 'rev-parse', 'HEAD^{tree}'], cwd=root, capture_output=True, text=True, check=True).stdout.strip(),
                   'dirty_worktree': bool(subprocess.run(['git', 'status', '--porcelain'], cwd=root,
                                                         capture_output=True, text=True, check=True).stdout),
                   'benchmark_script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -423,7 +441,7 @@ def main(argv=None):
                                   'architecture': platform.machine(), 'cpu': _cpu_name(),
                                   'python': platform.python_version(),
                                   'pikepdf': version('pikepdf'), 'pypdfium2': version('pypdfium2'),
-                                  'psutil': version('psutil')},
+                                  'psutil': version('psutil'), 'pillow': version('Pillow')},
                   'external_tools': {
                       'verapdf': _tool_version(args.verapdf, ['--version']),
                       'tesseract': _tool_version(args.ocr, ['--version']),
@@ -436,7 +454,8 @@ def main(argv=None):
                                  'image_edge': args.image_edge, 'timeout_seconds_per_document': args.timeout,
                                  'resource_sample_interval_seconds': SAMPLE_SECONDS,
                                  'ocr_configured': bool(args.ocr)},
-                  'input_sha256': hashes, 'unchanged_inputs': unchanged,
+                  'input_sha256': hashes, 'input_file_sha256': input_file_hashes,
+                  'unchanged_inputs': unchanged, 'both_report_formats_masked': True,
                   'measurements': rows, 'batch': {'documents': [item['name'] for item in batch_items],
                                                   'runs': batch_rows},
                   'limitations': ['Synthetic data is not representative of customer PDFs.',

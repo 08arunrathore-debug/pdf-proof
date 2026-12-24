@@ -16,7 +16,7 @@ pdfproof-web = "pdfproof.web:main"
 [project.optional-dependencies]
 test = ["pytest==9.2.0"]
 browser = ["playwright==1.66.1"]
-benchmark = ["psutil==7.2.2", "Pillow==13.0.0"]
+benchmark = ["psutil==7.2.2"]
 
 [tool.setuptools.packages.find]
 include = ["spike*", "pdfproof*"]

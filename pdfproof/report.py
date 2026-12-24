@@ -32,12 +32,55 @@ TITLES = {
     'PRIV-TERM-001': 'Sensitive term found in page text',
     'PRIV-OVERLAY-001': 'An overlay overlaps matched text',
     'PRIV-OVERLAY-002': 'A painted path may overlap matched text',
+    'PRIV-OVERLAY-003': 'Overlapping painted paths may obscure matched text',
     'PRIV-CONTACT-001': 'Potential contact detail',
     'A11Y-ORDER-001': 'Tagged reading order or content changed',
     'A11Y-ORDER-002': 'Repeated blocks need alignment review',
     'A11Y-LANG-001': 'Document language is missing',
     'A11Y-TAGS-001': 'Document tags are missing',
 }
+
+
+FILTERS = ('document', 'severity', 'page', 'rule', 'source', 'type', 'coverage')
+
+
+def filter_values(doc, finding, number):
+    return {'document': str(number), 'severity': str(finding.get('severity', 'unknown')),
+            'page': str(finding.get('page') or 'Document level'), 'rule': str(finding['rule_id']),
+            'source': str(finding.get('source', 'unknown')),
+            'type': str(finding.get('result_type', 'review')),
+            'coverage': str(doc.get('coverage', {}).get(finding.get('module'), {}).get('status', 'unknown'))}
+
+
+def report_filters(documents):
+    """Native radio/CSS filters preserve the script-free offline contract.
+
+    Only generated numeric tokens enter CSS selectors; evidence stays escaped
+    HTML text. Unsupported :has() browsers continue to display all findings.
+    """
+    values = [filter_values(doc, finding, number) for number, doc in enumerate(documents, 1)
+              for finding in doc['findings']]
+    mapping = {field: {value: str(index) for index, value in enumerate(
+        sorted({row[field] for row in values}), 1)} for field in FILTERS}
+    css = []
+    parts = ['<section class="report-filters" aria-labelledby="filter-title"><h2 id="filter-title">Filter findings</h2>',
+             '<p>Filters change the displayed findings only. Full totals, coverage and the release decision stay unchanged. '
+             'Reset filters if no matching findings appear. Printing uses the current filtered view.</p><form>']
+    for field in FILTERS:
+        parts.append(f'<details><summary>{label(field)}</summary><fieldset><legend>{label(field)} filter</legend>'
+                     f'<label><input type="radio" name="filter-{field}" value="all" checked> All</label>')
+        for value, token in list(mapping[field].items())[:256]:
+            control = f'filter-{field}-{token}'
+            parts.append(f'<label for="{control}"><input type="radio" name="filter-{field}" id="{control}" '
+                         f'value="{token}"> {text(value)}</label>')
+            css.append(f'main:has(#{control}:checked) .finding:not([data-filter-{field}="{token}"]){{display:none!important}}')
+        if len(mapping[field]) > 256:
+            parts.append('<p>Only the first 256 filter values are listed. All retains every finding.</p>')
+        parts.append('</fieldset></details>')
+    parts.append('<button type="reset">Reset filters</button></form>'
+                 '<p class="filter-support">Filtering needs a browser with CSS :has() support. '
+                 'Without it, all findings remain visible. Reports require no JavaScript or network access.</p></section>')
+    return mapping, ''.join(css), ''.join(parts)
 
 
 def render_html(report):
@@ -52,10 +95,11 @@ def render_html(report):
         'blocked': ('Blocking findings need attention', 'The declared checks completed with findings at or above the selected blocking threshold.'),
         'passed': ('Declared checks completed', 'No findings meet the selected blocking threshold. This result applies only to the declared scope.'),
     }.get(state, ('Review the inspection results', 'Read findings and coverage together before making a publication decision.'))
+    filter_mapping, filter_css, filter_controls = report_filters(documents)
     css = files('pdfproof').joinpath('ui/report.css').read_text(encoding='utf-8')
     parts = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
-             f'<title>PDF Proof report</title><style>{css}</style></head><body>',
+             f'<title>PDF Proof report</title><style>{css}{filter_css}</style></head><body>',
              '<a class="skip" href="#main">Skip to report</a>',
              '<header class="topbar"><span class="brand"><span aria-hidden="true" class="logo">P</span> PDF Proof</span><span>OFFLINE REVIEW REPORT</span></header>',
              '<main id="main" tabindex="-1"><div class="eyebrow">DOCUMENT ASSURANCE</div>',
@@ -75,6 +119,10 @@ def render_html(report):
         name = re.split(r'[/\\]', doc['file'])[-1]
         parts.append(f'<a href="#document-{i}" aria-label="Document {i}: {text(name)}">{text(name)}</a>')
     parts.append('</nav>')
+    if findings:
+        parts.append(filter_controls)
+        parts.append('<p class="print-filter-warning">This printed report is filtered. '
+                     'Reset filters before printing a complete findings list.</p>')
     for i, doc in enumerate(documents, 1):
         name = re.split(r'[/\\]', doc['file'])[-1]
         parts.append(f'<section class="document" id="document-{i}" aria-labelledby="document-title-{i}">'
@@ -103,9 +151,13 @@ def render_html(report):
         for number, finding in enumerate(doc['findings'], 1):
             rule = finding['rule_id']
             title = TITLES.get(rule, 'PDF/UA-1 machine rule failed' if finding.get('source') == 'verapdf' else finding.get('description', rule))
+            if rule == 'PRIV-TERM-001' and finding.get('source') != 'page_text':
+                title = 'Sensitive term found in stored PDF content'
             kind = 'Confirmed match' if finding.get('result_type') == 'confirmed_match' else 'Review item'
             location = f'Page {finding["page"]}' if finding.get('page') is not None else 'Document level'
-            parts.append(f'<article class="finding" aria-labelledby="finding-{i}-{number}">'
+            attributes = ' '.join(f'data-filter-{field}="{filter_mapping[field][value]}"'
+                                  for field, value in filter_values(doc, finding, i).items())
+            parts.append(f'<article class="finding" {attributes} aria-labelledby="finding-{i}-{number}">'
                          f'<div class="finding-top"><span class="rule">{text(rule)}</span>{badge(finding["severity"])}'
                          f'<span class="finding-kind">{kind}</span></div>'
                          f'<h4 id="finding-{i}-{number}">{text(title)}</h4>'
@@ -119,12 +171,19 @@ def render_html(report):
                              '<div class="table-scroll" role="region" aria-label="Changed block references" tabindex="0"><table><caption>Changed block references</caption>'
                              '<thead><tr><th scope="col">Change</th><th scope="col">Approved export</th><th scope="col">Candidate export</th></tr></thead><tbody>')
                 for change in finding['changes']:
-                    parts.append(f'<tr><th scope="row">{label(change["change"])}</th><td>{refs(change["before"])}</td><td>{refs(change["after"])}</td></tr>')
+                    parts.append(f'<tr><th scope="row">{label(change["change"])}<br><small>{label(change.get("explanation", "unclassified"))}</small></th><td>{refs(change["before"])}</td><td>{refs(change["after"])}</td></tr>')
                 parts.append('</tbody></table></div>')
             if finding.get('bounds'):
                 parts.append('<details class="evidence"><summary>Location evidence · normalized bounds</summary>'
                              '<p>Displayed page coordinates, from 0 to 1 with a top-left origin. Geometry alone does not prove final visibility or visual coverage.</p>'
                              f'<pre>{text(finding["bounds"])}</pre></details>')
+            if finding.get('object_reference'):
+                parts.append('<details class="evidence"><summary>Stored-content object reference</summary>'
+                             '<p>This identifies an inspected container in the original PDF. '
+                             'It is not a visible text rectangle or proof of which appearance state is displayed.</p>'
+                             f'<pre>{text(json.dumps(finding["object_reference"], indent=2))}</pre></details>')
+            if finding.get('location_reason'):
+                parts.append(f'<p>Location not verified: <code>{text(finding["location_reason"])}</code>.</p>')
             parts.append('</article>')
         parts.append(f'<h3 id="coverage-{i}" class="section-title">Coverage details <span>Completed, partial, skipped, and failed stages remain distinct.</span></h3>'
                      '<div class="table-scroll" role="region" aria-label="Inspection coverage" tabindex="0"><table><caption>Module and stage coverage</caption>'
