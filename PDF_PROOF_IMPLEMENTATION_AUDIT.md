@@ -7,6 +7,16 @@ changes are incorporated through a merge into the open Phase 1 branch.
 PR #54 was merged as `4b3e9cb3c186a5547eddbdb05949f97b3b9415de`.
 Phase 2 starts from that freshly fetched main; no open PRs were present.
 
+## Current Phase 3 checkpoint
+
+Phase 3 originally started from `4b3e9cb` (merged PR #54). PR #55 was
+merged at `d03d256` after all ten integrated CI jobs passed. The earlier
+branch narrative below is historical. This Phase 3 candidate incorporates
+that merged validator work and adds selected-field v2;
+see [capabilities, measured results and exclusions](docs/phase-three-content-coverage.md).
+The broader roadmap and human acceptance gates remain incomplete; no overall
+completion percentage is inferred from these regression results.
+
 ## Confirmed findings
 
 1. The legacy release policy considered only `partial` and `failed` incomplete.

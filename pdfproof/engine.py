@@ -3,6 +3,7 @@ import hashlib
 import multiprocessing
 from pathlib import Path
 import queue
+import unicodedata
 from time import perf_counter
 
 import pikepdf
@@ -88,6 +89,22 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 source_counts = {}
                 references, families, seen_references = [], [], set()
                 references_truncated = False
+                representations = []
+                representations_truncated = False
+                representation_limited = False
+                value_reference = None
+
+                def record_value_reference(ref):
+                    nonlocal value_reference
+                    value_reference = ref
+
+                def record_representation(observation):
+                    nonlocal representations_truncated, representation_limited
+                    representation_limited |= observation['status'] in ('partial', 'unsupported')
+                    if len(representations) < 256:
+                        representations.append(observation)
+                    else:
+                        representations_truncated = True
 
                 def record_reference(ref):
                     nonlocal references_truncated
@@ -100,35 +117,42 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                             references_truncated = True
                 try:
                     for source, page_number, text in object_strings(pdf, on_error=object_errors.append,
-                            on_reference=record_reference, on_family=families.append):
+                            on_reference=record_reference, on_family=families.append,
+                            on_representation=record_representation,
+                            on_value_reference=record_value_reference):
                         source_counts[source] = source_counts.get(source, 0) + 1
                         for term_index, count in enumerate(counts(text, terms, match_mode), 1):
                             if count:
                                 findings.append({'module': 'privacy', 'rule_id': 'PRIV-TERM-001',
                                                  'result_type': 'confirmed_match', 'severity': 'high',
                                                  'source': source, 'page': page_number,
+                                                 **({'object_reference': value_reference} if value_reference else {}),
                                                  'term_index': term_index, 'count': count, 'match_mode': match_mode,
                                                  'description': 'A supplied term was found in a PDF field.',
                                                  'action': 'Remove the sensitive content in the source document and export again.'})
                 except Exception:
                     object_errors.append('object_fields_unresolved')
                 if object_errors:
-                    object_fields_error = ('object_traversal_limit' if 'object_traversal_limit' in object_errors
-                                           else 'object_fields_unresolved')
+                    object_fields_error = next((reason for reason in (
+                        'object_traversal_limit', 'appearance_count_limit',
+                        'appearance_traversal_limit', 'appearance_serialization_limit',
+                        'appearance_text_limit') if reason in object_errors), 'object_fields_unresolved')
                 stage_timings['object_fields'] = perf_counter() - started
                 inventory_failed = any(inventory.get(f'{kind}_inventory_status') == 'failed'
                                        for kind in ('attachment', 'link'))
-                absence_verified = (not object_fields_error and not inventory_failed and
+                absence_verified = (not object_fields_error and not inventory_failed and not representation_limited and
                     set(f['family'] for f in families) == FIELD_FAMILY_NAMES and
                     all(f['presence_check_completed'] and f['applicable'] is False for f in families))
                 stage_observations['object_fields'] = {
-                    'status': 'failed' if object_fields_error or inventory_failed else 'completed',
-                    'reason': object_fields_error or ('object_inventory_unresolved' if inventory_failed else 'selected_field_traversal_completed'),
-                    'scope': 'selected_reachable_string_fields_v1',
+                    'status': 'failed' if object_fields_error or inventory_failed else 'partial' if representation_limited else 'completed',
+                    'reason': object_fields_error or ('object_inventory_unresolved' if inventory_failed else 'unsupported_representations_remain' if representation_limited else 'selected_field_traversal_completed'),
+                    'scope': 'selected_reachable_string_fields_v2',
                     'strings_inspected': sum(source_counts.values()),
                     'sources': source_counts,
                     'absence_verified': absence_verified,
                     'families': families, 'references': references,
+                    'representations': representations,
+                    'representations_truncated': representations_truncated, 'representation_limit': 256,
                     'references_truncated': references_truncated, 'reference_limit': 256,
                     'exclusions': ['embedded_payloads', 'prior_revisions', 'unselected_dictionary_keys',
                                    'unsupported_value_types', 'visual_appearance_certification']}
@@ -144,6 +168,9 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                     text_page = page.get_textpage()
                     try:
                         text = text_page.get_text_range()
+                        if 'privacy' in checks and any(unicodedata.bidirectional(char) in ('R', 'AL') for char in text):
+                            page_coverage.append({'page': page_index + 1,
+                                                  'reason': 'bidirectional_text_mapping_not_verified'})
                         if not text.strip() or strict_native or 'privacy' in checks:
                             image_detected = False
                             form_detected = False
@@ -211,7 +238,10 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                            'term_index': term_index, 'count': count, 'match_mode': match_mode,
                                            'description': 'A supplied term was found in page text.',
                                            'action': 'Remove the sensitive content in the source document and export again.'}
-                                if match_mode == 'exact':
+                                if any(unicodedata.bidirectional(char) in ('R', 'AL') for char in terms[term_index - 1]):
+                                    finding['bounds'] = None
+                                    finding['location_reason'] = 'bidirectional_text_mapping_not_verified'
+                                elif match_mode == 'exact':
                                     try:
                                         finding['bounds'] = exact_locations(page, text_page, terms[term_index - 1], count)
                                     except Exception:

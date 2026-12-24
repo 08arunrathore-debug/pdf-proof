@@ -5,8 +5,8 @@ MAX_DEPTH = 8
 MAX_OBJECTS = 10000
 
 
-def objects(page):
-    for index, obj in enumerate(page.get_objects(max_depth=MAX_DEPTH)):
+def objects(page, *, textpage=None):
+    for index, obj in enumerate(page.get_objects(max_depth=MAX_DEPTH, textpage=textpage)):
         if index >= MAX_OBJECTS:
             raise ValueError('page object limit')
         if obj.type == raw.FPDF_PAGEOBJ_FORM and obj.level >= MAX_DEPTH - 1:

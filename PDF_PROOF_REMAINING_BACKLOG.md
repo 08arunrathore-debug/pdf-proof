@@ -38,8 +38,8 @@ Broader field representations remain Phase 3 work.
 
 | Phase | Remaining work and acceptance evidence |
 | --- | --- |
-| 2 Validator | Verified all 297 locked UA-1 cases: full raw-output parity, 296/297 reviewed expectation agreement, unresolved upstream RowSpan question retained; UA-2/WTPDF investigated separately. See docs/phase-two-validator-verification.md; PR #55 awaits final checks/review |
-| 3 Content | Representation-by-representation fixtures, inspected-versus-inventoried semantics, cross-object matching and bounded optional-content coverage |
+| 2 Validator | Verified all 297 locked UA-1 cases: full raw-output parity, 296/297 reviewed expectation agreement, unresolved upstream RowSpan question retained; UA-2/WTPDF investigated separately. See docs/phase-two-validator-verification.md; PR #55 merged at `d03d256` after all ten integrated CI jobs passed |
+| 3 Content | Scoped extension implemented: 13 selected families, native annotation appearances, mixed XMP and associated-reference inventory; 22 paired outcomes verified. General bidirectional reconstruction, exhaustive optional layers and arbitrary font programs remain unsupported; see [Phase 3 evidence](docs/phase-three-content-coverage.md) |
 | 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
 | 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
 | 6 Accessibility | Broader supported structure mappings, change explanations, baseline integrity and explicit ambiguity; human AT evidence remains pending |
@@ -50,7 +50,7 @@ Broader field representations remain Phase 3 work.
 | 11 Packaging | Fresh-wheel/source parity and real Linux/Windows/macOS validator/OCR checks for the final integrated revision |
 | 12 Handoff | Guides/templates/acceptance evidence with customer interviews, live exports, AT review and paid pilot explicitly human-dependent |
 
-Phase 9 implementation is in a separate branch/PR from updated main; see [the frontend workflow record](docs/phase-nine-frontend-workflow.md).
+Phase 9 was merged in PR #63; see [the frontend workflow record](docs/phase-nine-frontend-workflow.md).
 
 Each phase must start from updated main and have a separately reviewed PR.
 Merging requires explicit authorization and passing required checks. The current
