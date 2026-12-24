@@ -133,10 +133,27 @@ Current hosted cross-platform and Chromium results remain pending.
 
 The integrated Windows real-veraPDF/OCR job exposed a transient HTTP 429 while
 provisioning the hash-pinned English/Hindi OCR models, before the OCR tests began.
-The explicit setup command now retries only transient transport errors and
-HTTP 408/429/500/502/503/504, with five bounded attempts and capped
-`Retry-After` handling. Permanent HTTP errors, certificate failures, and checksum
-or size mismatches remain immediate failures. Unit tests cover retry, permanent
-failure, exhaustion, `Retry-After`, and integrity verification. The configured
-local suite then passed 476 tests with zero skips. Hosted CI for this follow-up
-is pending; that 429 setup failure has not yet been re-run on Windows.
+The original follow-up retry implementation allowed five attempts for transient
+transport errors and HTTP 408/429/500/502/503/504. Its recorded configured local
+suite result was 476 tests with zero skips at that checkpoint. It capped numeric
+`Retry-After` delays at 60 seconds, however, which could retry sooner than a
+provider requested, and did not handle the HTTP-date form.
+
+The corrected setup honors both seconds and HTTP-date guidance and uses normal
+exponential backoff as a minimum. The total requested sleep budget is 60 seconds
+per model, alongside the existing five-attempt limit and request timeout.
+If guidance exceeds the remaining budget or is invalid, setup fails with a
+defer-and-retry-later message rather than shortening the delay. An unhinted
+HTTP 429 permits one conservative 60-second wait if the budget permits it;
+another unhinted 429 then defers. Permanent HTTP errors, TLS certificate failures,
+and checksum or size mismatches remain immediate failures. Existing verified
+models remain unchanged. The tests simulate provider responses and do not
+contact the rate-limited provider.
+
+Local qualification of this correction: 19 focused retry tests passed, and
+the default complete suite collected 490 tests (485 passed, five skipped).
+The excluded real English/Hindi OCR, web OCR and pinned veraPDF/RowSpan cases
+require verified local fixtures which were unavailable after the environment reset.
+The installed-wheel CLI/UI smoke and package source parity passed. No model
+provider requests were made for this qualification; hosted cross-platform real
+OCR/validator results at the corrected revision remain required.
