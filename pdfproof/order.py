@@ -54,10 +54,27 @@ def compare_order(candidate, baseline, *, max_bytes, max_pages):
             raise ValueError('ambiguous duplicate blocks')
     matcher = SequenceMatcher(a=before_keys, b=after_keys, autojunk=False)
     changes = []
+    before_content = Counter((x['kind'], x['text']) for x in before)
+    after_content = Counter((x['kind'], x['text']) for x in after)
+    order_only = before_content == after_content
     for tag, a0, a1, b0, b1 in matcher.get_opcodes():
         if tag == 'equal':
             continue
-        changes.append({'change': tag,
+        removed = [(x['kind'], x['text']) for x in before[a0:a1]]
+        inserted = [(x['kind'], x['text']) for x in after[b0:b1]]
+        if order_only:
+            explanation = 'reordered_content'
+        elif tag == 'insert' and all(key not in before_content for key in inserted):
+            explanation = 'inserted_content'
+        elif tag == 'delete' and all(key not in after_content for key in removed):
+            explanation = 'removed_content'
+        elif (tag == 'replace' and all(key not in after_content for key in removed)
+              and all(key not in before_content for key in inserted)):
+            explanation = 'replaced_content'
+        else:
+            explanation = 'ambiguous_content_or_order_change'
+        changes.append({'change': tag, 'explanation': explanation,
+                        'explanation_version': 'sequence-diff-v1',
                         'before': [block_reference(x) for x in before[a0:a1]],
                         'after': [block_reference(x) for x in after[b0:b1]]})
     classification = ('unchanged' if not changes else

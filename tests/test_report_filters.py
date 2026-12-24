@@ -60,3 +60,15 @@ def test_filter_option_limit_keeps_all_finding_records():
     assert len(parsed.cards)==300
     assert sum(i.get('name')=='filter-source' for i in parsed.inputs)==257
     assert 'Only the first 256 filter values are listed' in html
+
+
+def test_print_warning_is_outside_hidden_filter_panel_and_scoped_to_active_filters():
+    html=render_html(fixture())
+    assert '</section><p class="print-filter-warning">' in html
+    assert 'This printed report is filtered.' in html
+    assert 'Reset filters before printing a complete findings list.' in html
+    css=html.split('<style>',1)[1].split('</style>',1)[0]
+    assert '.print-filter-warning{display:none}' in css
+    assert '@media print{main:has(.report-filters input[type="radio"]:checked:not([value="all"])) .print-filter-warning{display:block;' in css
+    clean=json.loads((Path(__file__).resolve().parents[1]/'docs/sample-native-text.json').read_text())
+    assert '<p class="print-filter-warning">' not in render_html(clean)
