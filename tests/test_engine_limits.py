@@ -2,6 +2,10 @@
 
 import hashlib
 import io
+import multiprocessing
+import os
+import signal
+import time
 import json
 import queue
 import subprocess
@@ -15,11 +19,15 @@ from pdfproof import engine
 from spike.fixtures import generate
 
 
-@pytest.mark.parametrize(('alive', 'reason'), [
-    (True, 'worker_timeout'),
-    (False, 'worker_failed'),
+@pytest.mark.parametrize(('initially_alive', 'ignore_terminate', 'ignore_kill', 'reason'), [
+    (True, False, False, 'worker_timeout'),
+    (True, True, False, 'worker_timeout'),
+    (False, False, False, 'worker_failed'),
+    (True, True, True, 'worker_termination_failed'),
 ])
-def test_worker_timeout_and_failure_have_specific_coverage(monkeypatch, tmp_path, alive, reason):
+def test_worker_timeout_and_failure_have_bounded_cleanup(monkeypatch, tmp_path,
+                                                         initially_alive, ignore_terminate,
+                                                         ignore_kill, reason):
     class FakeQueue:
         closed = False
         joined = False
@@ -35,25 +43,35 @@ def test_worker_timeout_and_failure_have_specific_coverage(monkeypatch, tmp_path
             self.joined = True
 
     class FakeProcess:
-        started = False
-        terminated = False
-        joined = False
+        def __init__(self):
+            self.started = False
+            self.terminated = False
+            self.killed = False
+            self.joined = False
 
         def start(self):
             self.started = True
 
         def is_alive(self):
-            return alive
+            if not initially_alive:
+                return False
+            return (not self.terminated or ignore_terminate) and (not self.killed or ignore_kill)
 
         def terminate(self):
             self.terminated = True
 
-        def join(self):
+        def kill(self):
+            self.killed = True
+
+        def join(self, *, timeout=None):
+            if timeout is not None:
+                assert timeout == engine.WORKER_TERMINATE_GRACE_SECONDS
             self.joined = True
 
     class FakeContext:
-        output = FakeQueue()
-        process = FakeProcess()
+        def __init__(self):
+            self.output = FakeQueue()
+            self.process = FakeProcess()
 
         def Queue(self, *, maxsize):
             assert maxsize == 1
@@ -73,7 +91,8 @@ def test_worker_timeout_and_failure_have_specific_coverage(monkeypatch, tmp_path
     assert result['coverage']['accessibility'] == {'status': 'skipped', 'reason': 'not_requested'}
     assert result['findings'] == []
     assert context.process.started and context.process.joined
-    assert context.process.terminated is alive
+    assert context.process.terminated is initially_alive
+    assert context.process.killed is (initially_alive and ignore_terminate)
     assert context.output.closed and context.output.joined
 
 
@@ -138,3 +157,59 @@ def test_oversized_input_does_not_stop_mixed_batch(tmp_path):
     assert documents['approved.pdf']['coverage']['privacy']['status'] == 'completed'
     assert documents['defective.pdf']['findings'][0]['rule_id'] == 'PRIV-TERM-001'
     assert large.stat().st_size == 100 * 1024 * 1024 + 1
+
+
+
+def test_worker_termination_race_with_natural_exit_is_not_reported_as_failure():
+    class RacingProcess:
+        checks = 0
+        joined = False
+
+        def is_alive(self):
+            self.checks += 1
+            return self.checks == 1
+
+        def terminate(self):
+            raise OSError('process exited just before OS termination')
+
+        def join(self, *, timeout=None):
+            if timeout is not None:
+                assert timeout == engine.WORKER_TERMINATE_GRACE_SECONDS
+            self.joined = True
+
+        def kill(self):
+            raise AssertionError('kill must not target an already exited process')
+
+    process = RacingProcess()
+    assert engine.stop_worker(process) is False
+    assert process.joined
+
+def _wait_for_stop(ready):
+    # Exercise a real child that ignores the graceful signal on POSIX.
+    if os.name != 'nt':
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    ready.set()
+    while True:
+        time.sleep(.1)
+
+
+def test_real_worker_shutdown_is_bounded_and_reaps_child(monkeypatch):
+    ctx = multiprocessing.get_context('spawn')
+    ready = ctx.Event()
+    process = ctx.Process(target=_wait_for_stop, args=(ready,))
+    process.start()
+    try:
+        assert ready.wait(15), 'spawned synthetic worker did not start'
+        monkeypatch.setattr(engine, 'WORKER_TERMINATE_GRACE_SECONDS', .2)
+        started = time.monotonic()
+        assert engine.stop_worker(process) is False
+        assert time.monotonic() - started < 5
+        assert not process.is_alive()
+        assert process.exitcode is not None
+        if os.name != 'nt':
+            assert process.exitcode == -signal.SIGKILL
+    finally:
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=5)
+        process.close()

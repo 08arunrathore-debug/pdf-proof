@@ -255,3 +255,15 @@ is per document, not per page. Page previews and clickable PDF coordinates are
 not implemented. Automated Chromium coverage exercises desktop and mobile
 workflows but does not replace screen-reader or human acceptance review. See the
 [Phase 9 workflow record](docs/phase-nine-frontend-workflow.md).
+
+
+### Performance and cancellation evidence
+
+The optional `benchmark` extra enables reproducible synthetic workloads that
+records wall time, inspection-stage timing, sampled process-tree RSS and
+temporary storage. The benchmark includes page-count, table, nested tagged,
+image, OCR (when configured) and failure-isolated batch cases. Samples are
+lower bounds, not customer capacity claims. See the
+[Phase 10 performance and reliability record](docs/phase-ten-performance-reliability.md)
+and [historical aggregate measurements](docs/verification/phase-ten-resource-benchmark.json)
+and [integrated qualification measurements](docs/verification/phase-ten-integrated-resource-benchmark.json).
