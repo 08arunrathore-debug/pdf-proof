@@ -128,3 +128,15 @@ SIGTERM on POSIX; the helper escalated to SIGKILL and reaped the child within th
 bounded test interval. The inherited fresh-wheel smoke passed packaged source
 parity, installed CLI reference and policy checks, and loopback UI/API checks.
 Current hosted cross-platform and Chromium results remain pending.
+
+## Cross-platform setup follow-up
+
+The integrated Windows real-veraPDF/OCR job exposed a transient HTTP 429 while
+provisioning the hash-pinned English/Hindi OCR models, before the OCR tests began.
+The explicit setup command now retries only transient transport errors and
+HTTP 408/429/500/502/503/504, with five bounded attempts and capped
+`Retry-After` handling. Permanent HTTP errors, certificate failures, and checksum
+or size mismatches remain immediate failures. Unit tests cover retry, permanent
+failure, exhaustion, `Retry-After`, and integrity verification. The configured
+local suite then passed 476 tests with zero skips. Hosted CI for this follow-up
+is pending; that 429 setup failure has not yet been re-run on Windows.
