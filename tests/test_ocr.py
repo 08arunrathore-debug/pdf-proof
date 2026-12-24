@@ -208,6 +208,12 @@ def test_real_hindi_image_only_pdf(tmp_path):
     data = os.environ.get('PDFPROOF_OCR_DATA')
     if not executable or not data:
         pytest.skip('configure real Tesseract and Hindi best-model data')
+    # Check the diagnostic against the provisioned executable and both models.
+    from pdfproof import doctor
+    readiness = doctor.inspect(ocr=executable, ocr_data=data, ocr_languages='eng+hin', timeout=30)
+    assert readiness['optional'][1]['status'] == 'available'
+    assert readiness['optional'][2]['languages_available'] == ['eng', 'hin']
+    assert doctor.exit_code(readiness) == 0
     fixture = Path('tests/fixtures/ocr-hindi.png')
     truth = json.loads(fixture.with_suffix('.json').read_text(encoding='utf-8'))
     assert hashlib.sha256(fixture.read_bytes()).hexdigest() == truth['image_sha256']

@@ -14,6 +14,7 @@ from .verapdf import validate
 from .policy import evaluate, exit_code
 from .integrity import unchanged
 from .coverage import PROFILES, apply_profile
+from . import doctor as diagnostics
 
 
 def atomic_write(destination, content):
@@ -62,7 +63,27 @@ def main(argv=None):
     approve.add_argument('--out', required=True, type=Path)
     approve.add_argument('--confirm-approved', required=True, action='store_true')
     approve.add_argument('--timeout', type=float, default=30)
+    doctor = sub.add_parser('doctor', help='check local runtime and optional validator/OCR readiness')
+    doctor.add_argument('--verapdf', type=Path, help='local veraPDF 1.30.4 executable')
+    doctor.add_argument('--ocr', type=Path, help='local Tesseract 5+ executable')
+    doctor.add_argument('--ocr-data', type=Path, help='local tessdata directory to inspect')
+    doctor.add_argument('--ocr-languages', default='eng', help='requested local OCR languages, e.g. eng+hin')
+    doctor.add_argument('--timeout', type=int, default=10, help='per-tool version check timeout (1–60 seconds)')
+    doctor.add_argument('--json', action='store_true', help='print a versioned machine-readable summary')
     args = parser.parse_args(argv)
+    if args.command == 'doctor':
+        try:
+            report = diagnostics.inspect(verapdf=args.verapdf, ocr=args.ocr,
+                                         ocr_data=args.ocr_data,
+                                         ocr_languages=args.ocr_languages,
+                                         timeout=args.timeout)
+        except ValueError as error:
+            parser.error(str(error))
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(diagnostics.format_text(report), end='')
+        return diagnostics.exit_code(report)
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= 86400:
         parser.error('--timeout must be greater than zero and at most 86400 seconds')
     if args.command == 'approve-baseline':

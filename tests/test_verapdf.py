@@ -75,6 +75,12 @@ def test_real_corpus_when_configured():
     directory = os.environ.get('PDFPROOF_VERAPDF_CORPUS')
     if not executable or not directory:
         pytest.skip('set PDFPROOF_VERAPDF and PDFPROOF_VERAPDF_CORPUS for real validator tests')
+    # Check the diagnostic against the actual pinned platform launcher.
+    from pdfproof import doctor
+    result = doctor.inspect(verapdf=executable, timeout=30)
+    assert result['optional'][0]['status'] == 'available'
+    assert result['optional'][0]['version'] == 'veraPDF 1.30.4'
+    assert doctor.exit_code(result) == 0
     for kind, digest, expected in [
         ('pass', 'd23e975cd682506ff027f16a56ae00e19abbfce47083881def90c003bc1da000', []),
         ('fail', '13b1bb2783599efec203a9080a4233d71c6e45d9f2a8403fdaa7e61049f37500', [('veraPDF:7.2:2', 3)]),

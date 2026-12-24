@@ -267,3 +267,24 @@ lower bounds, not customer capacity claims. See the
 [Phase 10 performance and reliability record](docs/phase-ten-performance-reliability.md)
 and [historical aggregate measurements](docs/verification/phase-ten-resource-benchmark.json)
 and [integrated qualification measurements](docs/verification/phase-ten-integrated-resource-benchmark.json).
+
+### Diagnose a local installation
+
+Run `pdfproof doctor` after installing the wheel to check the Python runtime and
+core PDF libraries. Add explicit local paths to verify optional tools and models:
+
+```sh
+pdfproof doctor --verapdf /path/to/verapdf \
+  --ocr /path/to/tesseract --ocr-data /path/to/tessdata_best \
+  --ocr-languages eng+hin
+pdfproof doctor --json
+```
+
+The command makes no network requests and opens no PDFs. It reports only tool
+versions and language names; it does not print supplied executable or model paths.
+Model availability means the requested local files exist and are nonempty,
+not that OCR inference has been validated. Core versions are installed
+distribution metadata, not native import tests.
+Missing optional tools remain informational unless a path was explicitly
+requested. A configured but unavailable or incompatible tool returns exit 1.
+See the [Phase 11 packaging handoff](docs/phase-eleven-packaging-handoff.md).
