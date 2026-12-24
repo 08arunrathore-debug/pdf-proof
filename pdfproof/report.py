@@ -32,6 +32,7 @@ TITLES = {
     'PRIV-TERM-001': 'Sensitive term found in page text',
     'PRIV-OVERLAY-001': 'An overlay overlaps matched text',
     'PRIV-OVERLAY-002': 'A painted path may overlap matched text',
+    'PRIV-OVERLAY-003': 'Overlapping painted paths may obscure matched text',
     'PRIV-CONTACT-001': 'Potential contact detail',
     'A11Y-ORDER-001': 'Tagged reading order or content changed',
     'A11Y-ORDER-002': 'Repeated blocks need alignment review',
@@ -103,6 +104,8 @@ def render_html(report):
         for number, finding in enumerate(doc['findings'], 1):
             rule = finding['rule_id']
             title = TITLES.get(rule, 'PDF/UA-1 machine rule failed' if finding.get('source') == 'verapdf' else finding.get('description', rule))
+            if rule == 'PRIV-TERM-001' and finding.get('source') != 'page_text':
+                title = 'Sensitive term found in stored PDF content'
             kind = 'Confirmed match' if finding.get('result_type') == 'confirmed_match' else 'Review item'
             location = f'Page {finding["page"]}' if finding.get('page') is not None else 'Document level'
             parts.append(f'<article class="finding" aria-labelledby="finding-{i}-{number}">'
@@ -125,6 +128,13 @@ def render_html(report):
                 parts.append('<details class="evidence"><summary>Location evidence · normalized bounds</summary>'
                              '<p>Displayed page coordinates, from 0 to 1 with a top-left origin. Geometry alone does not prove final visibility or visual coverage.</p>'
                              f'<pre>{text(finding["bounds"])}</pre></details>')
+            if finding.get('object_reference'):
+                parts.append('<details class="evidence"><summary>Stored-content object reference</summary>'
+                             '<p>This identifies an inspected container in the original PDF. '
+                             'It is not a visible text rectangle or proof of which appearance state is displayed.</p>'
+                             f'<pre>{text(json.dumps(finding["object_reference"], indent=2))}</pre></details>')
+            if finding.get('location_reason'):
+                parts.append(f'<p>Location not verified: <code>{text(finding["location_reason"])}</code>.</p>')
             parts.append('</article>')
         parts.append(f'<h3 id="coverage-{i}" class="section-title">Coverage details <span>Completed, partial, skipped, and failed stages remain distinct.</span></h3>'
                      '<div class="table-scroll" role="region" aria-label="Inspection coverage" tabindex="0"><table><caption>Module and stage coverage</caption>'

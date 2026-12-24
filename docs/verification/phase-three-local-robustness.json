@@ -1,0 +1,15 @@
+{
+  "documents": 9,
+  "exit": 2,
+  "unchanged": true,
+  "scope": "Unlabelled local robustness and integrity check; no accuracy or recall inference",
+  "errors": {
+    "none": 8,
+    "encrypted_or_password_required": 1
+  },
+  "module_states": {
+    "failed": 2,
+    "partial": 7
+  },
+  "findings": 5
+}

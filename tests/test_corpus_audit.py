@@ -92,3 +92,41 @@ def test_validator_parity_does_not_turn_another_failure_into_expected_rule(tmp_p
     assert result['parser_parity'] is True
     assert result['actual_rules'] == {'veraPDF:7.2:42': 1}
     assert result['reviewed_agrees'] is False and result['filename_agrees'] is False
+
+
+def test_validator_audit_requires_complete_source_bound_manifest():
+    import pytest
+    from scripts.verify_verapdf_corpus import locked_rows
+    row = dict(repo='veraPDF/veraPDF-corpus', source_path='PDF_UA-1/example.pdf',
+               revision='pinned', sha256='a' * 64, local_path='fixture.pdf')
+    assert locked_rows([row], [row]) == [row]
+    for manifest in ([], [row, row], [dict(row, sha256='b' * 64)],
+                     [dict(row, revision='different')]):
+        with pytest.raises(ValueError, match='every locked'):
+            locked_rows(manifest, [row])
+
+
+def test_validator_audit_distinguishes_timeout_and_missing_binary(tmp_path, monkeypatch):
+    import subprocess
+    from scripts.verify_verapdf_corpus import verify
+    source = tmp_path / 'fixture.pdf'
+    source.write_bytes(b'synthetic fixture')
+    row = dict(source_path='PDF_UA-1/7.2 Text/7.2-t41-fail-a.pdf',
+               local_path=str(source), sha256=hashlib.sha256(source.read_bytes()).hexdigest())
+    for error, reason in [(subprocess.TimeoutExpired('validator', 40), 'validator_timeout'),
+                          (FileNotFoundError(), 'validator_unavailable')]:
+        def run(*args, **kwargs):
+            raise error
+        monkeypatch.setattr('scripts.verify_verapdf_corpus.subprocess.run', run)
+        result = verify(row, 'validator', {'entries': []})
+        assert result['status'] == 'failed' and result['reason'] == reason
+        assert not result['parser_parity'] and result['duration_seconds'] >= 0
+
+
+def test_validator_audit_unreadable_input_is_not_a_missing_validator(tmp_path):
+    from scripts.verify_verapdf_corpus import verify
+    row = dict(source_path='PDF_UA-1/7.2 Text/7.2-t41-fail-a.pdf',
+               local_path=str(tmp_path / 'absent.pdf'), sha256='0' * 64)
+    result = verify(row, 'validator', {'entries': []})
+    assert result['reason'] == 'input_unreadable'
+    assert result['parser_parity'] is False

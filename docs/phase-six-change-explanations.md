@@ -1,7 +1,9 @@
 # Phase 6 checkpoint — masked tagged-sequence change explanations
 
-This independent branch starts from main `4b3e9cb`. Earlier phase PRs remain
-separate; integrate in phase order and rerun the combined revision.
+The original independent Phase 6 branch started from main `4b3e9cb`.
+The historical controls below describe that checkpoint. The integrated
+revision retains the Phase 2–5 and Phase 9 functionality; its actual
+verification is recorded separately.
 
 ## Implemented behavior
 
@@ -97,3 +99,25 @@ without downloading or invoking Java at import.
 Fourteen downloader/sequence checks passed. Both real corpus/RowSpan integration
 checks passed in 17.87 seconds. The official endpoint was reachable locally
 after the runner failure. Updated macOS CI remains authoritative for that OS.
+
+## Integrated Phase 6 verification (2026-12-24)
+
+Integration on Phase 5 candidate tree
+`03786a8b94680da60bfed40f2e8700a138d06009`, retaining the earlier phases
+and Phase 9 frontend, collected **443 tests**. The full configured local
+Linux/Python 3.12 suite ran in two disjoint file-based shards: **222 passed
+in 322.77 seconds** and **221 passed in 306.12 seconds**, zero skips.
+Pinned veraPDF 1.30.4, locked corpus fixtures and English/Hindi OCR models
+were enabled. All 14 focused sequence/downloader tests passed separately;
+the fresh-wheel build, source parity, installed CLI, and local web smoke
+also passed. The same cross-platform hosted matrix and Chromium workflow
+remain required for this integrated revision.
+
+A separate synthetic tagged-PDF reorder control confirmed two
+`sequence-diff-v1` reordered-content explanations in JSON and HTML.
+Approval schema 1 and `tag-order-v7` were unchanged and the approval
+verified; both original PDF hashes remained identical, paragraph text was
+absent from JSON/HTML and process output, and the scoped CLI returned
+incomplete exit 2. No human accessibility validation or new public-document
+benchmark is claimed. The historical public and synthetic evidence above
+retains its original checkpoint provenance.

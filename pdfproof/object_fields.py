@@ -2,11 +2,13 @@
 import pikepdf
 import xml.etree.ElementTree as ET
 from time import perf_counter
-from .inventory import attachment_references
+from .inventory import attachment_references, page_resources
+from .appearances import native_appearance
 
 FIELD_FAMILY_NAMES = frozenset(('document_info', 'attachment_fields', 'annotations',
     'link_uris', 'bookmarks', 'xmp', 'page_marked_content', 'form_values',
-    'form_metadata', 'structure_replacement_text', 'structure_alt_text'))
+    'form_metadata', 'structure_replacement_text', 'structure_alt_text',
+    'annotation_appearances', 'optional_content'))
 
 
 def safe_xml(data):
@@ -25,11 +27,21 @@ def safe_xml(data):
         raise ValueError('unsupported XML stream') from None
     if '\x00' in text or '<!DOCTYPE' in text.upper() or '<!ENTITY' in text.upper():
         raise ValueError('unsupported XML stream')
-    return ET.fromstring(text)
+    root = ET.fromstring(text)
+    pending = [(root, 0)]
+    seen = 0
+    while pending:
+        element, depth = pending.pop()
+        seen += 1
+        if depth > 64 or seen > 10000:
+            raise ValueError('unsupported XML stream')
+        pending.extend((child, depth + 1) for child in element)
+    return root
 
 
 def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
-                   on_reference=None, on_family=None):
+                   on_reference=None, on_family=None, on_representation=None,
+                   max_appearances=64, on_value_reference=None):
     """Yield selected strings, optionally reporting safe source-family errors.
 
     Without a callback, errors propagate to preserve fail-fast callers. A callback
@@ -39,6 +51,35 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
     visited = set()
     nodes = 0
     errors = 0
+    limitations = 0
+    appearance_count = 0
+    pending_value_reference = None
+
+    def located_value(obj, source, page, text):
+        nonlocal pending_value_reference
+        number, generation = getattr(obj, 'objgen', (0, 0))
+        pending_value_reference = ({'source': source, 'page': page,
+            'object_number': number, 'generation': generation,
+            'role': 'inspected_container'} if number > 0 else None)
+        yield (source, page, text)
+
+    def tick(depth=0):
+        nonlocal nodes
+        nodes += 1
+        if nodes > max_nodes or depth > max_depth:
+            raise ValueError('object traversal limit')
+
+    def representation(obj, source, page, status, reason, *, content=False, metadata=False):
+        nonlocal limitations
+        if status in ('partial', 'unsupported'):
+            limitations += 1
+        if on_representation is not None:
+            number, generation = getattr(obj, 'objgen', (0, 0))
+            on_representation({'source': source, 'page': page, 'status': status,
+                'reason': reason, 'object_present': True,
+                'metadata_inspected': metadata, 'content_inspected': content,
+                'object_number': number if number > 0 else None,
+                'generation': generation if number > 0 else None})
 
     def reference(obj, source, page=None):
         if on_reference is None:
@@ -67,11 +108,15 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
             if nodes > max_nodes:
                 raise BudgetExhausted from None
             # Never serialize arbitrary parser exceptions or document data.
-            limit_errors = {'content traversal limit', 'object traversal limit',
-                            'field traversal limit', 'attachment traversal limit',
-                            'outline traversal limit', 'nested form depth limit'}
-            reason = ('object_traversal_limit' if isinstance(exc, ValueError) and str(exc) in limit_errors
-                      else 'object_fields_unresolved')
+            limit_errors = {message: 'object_traversal_limit' for message in (
+                'content traversal limit', 'object traversal limit', 'field traversal limit',
+                'attachment traversal limit', 'outline traversal limit', 'nested form depth limit')}
+            limit_errors.update({'appearance traversal limit': 'appearance_traversal_limit',
+                'appearance count limit': 'appearance_count_limit',
+                'appearance serialization limit': 'appearance_serialization_limit',
+                'appearance text limit': 'appearance_text_limit'})
+            reason = (limit_errors.get(str(exc), 'object_fields_unresolved')
+                      if isinstance(exc, ValueError) else 'object_fields_unresolved')
             on_error(reason)
 
     def value_strings(value, source, page, depth=0):
@@ -219,6 +264,10 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
                 uri = action.get('/URI')
                 if isinstance(uri, pikepdf.String):
                     yield ('bookmark_uri', None, str(uri))
+            if isinstance(action, pikepdf.Dictionary) and action.get('/S') == pikepdf.Name.GoTo:
+                yield from value_strings(action.get('/D'), 'bookmark_destination', None)
+            if node.get('/Dest') is not None:
+                yield from value_strings(node.get('/Dest'), 'bookmark_destination', None)
             child = node.get('/First')
             if child is not None:
                 yield from outline(child, depth + 1)
@@ -244,6 +293,12 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
                 for value in (element.text, element.tail, *element.attrib.values()):
                     if value:
                         yield ('xmp_metadata', page_number, value)
+                # XML mixed content is one logical value even when formatting
+                # elements split its text. Do not join unrelated RDF siblings
+                # merely because their indentation is whitespace.
+                if len(element) and ((element.text or '').strip() or
+                                     any((child.tail or '').strip() for child in element)):
+                    yield ('xmp_mixed_text', page_number, ''.join(element.itertext()))
 
     def xmp():
         yield from isolated(metadata_values(pdf.Root.get('/Metadata')))
@@ -269,6 +324,10 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
                     if prop is None:
                         raise ValueError('unresolved marked-content properties')
                 if isinstance(prop, pikepdf.Dictionary):
+                    if str(operands[0]) == '/OC':
+                        representation(prop, 'optional_content', page_number, 'unsupported',
+                                       'optional_layer_content_not_independently_inspected', metadata=True)
+                        yield from value_strings(prop.get('/Name'), 'optional_content_name', page_number)
                     for key, source in (('/ActualText', 'marked_content_actual_text'), ('/Alt', 'marked_content_alt')):
                         value = prop.get(key)
                         if isinstance(value, pikepdf.String):
@@ -288,9 +347,84 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
     def page_marked_content():
         for page_number, page in enumerate(pdf.pages, 1):
             def page_content():
-                yield from marked_content(page, page.obj.get('/Resources', {}), page_number, set())
+                yield from marked_content(page, page_resources(page, max_depth=max_depth), page_number, set())
 
             yield from isolated(page_content())
+
+    def appearance(stream, page_number):
+        nonlocal appearance_count
+        tick()
+        appearance_count += 1
+        if appearance_count > max_appearances:
+            raise ValueError('appearance count limit')
+        reference(stream, 'annotation_appearance', page_number)
+        if not isinstance(stream, pikepdf.Stream):
+            raise ValueError('unsupported appearance representation')
+        try:
+            # Replacement strings remain independently inspectable even when
+            # native text decoding fails. Never label them visible glyphs.
+            for source, page, text in isolated(marked_content(stream, stream.get('/Resources', {}),
+                                                    page_number, {stream.objgen})):
+                renamed = {'marked_content_actual_text': 'annotation_appearance_actual_text',
+                           'marked_content_alt': 'annotation_appearance_alt',
+                           'xmp_metadata': 'annotation_appearance_xmp',
+                           'xmp_mixed_text': 'annotation_appearance_xmp_mixed_text'}.get(source, source)
+                yield from located_value(stream, renamed, page, text)
+            before_metadata = errors
+            for source, page, value in isolated(metadata_values(stream.get('/Metadata'), page_number)):
+                yield from located_value(stream, 'annotation_appearance_' + source, page, value)
+            text, issues = native_appearance(stream)
+            if text:
+                yield from located_value(stream, 'annotation_appearance_text', page_number, text)
+            representation(stream, 'annotation_appearance', page_number,
+                           'partial' if issues else 'completed',
+                           issues[0] if issues else 'native_appearance_text_inspected', content=True,
+                           metadata=stream.get('/Metadata') is not None and errors == before_metadata)
+        except Exception:
+            representation(stream, 'annotation_appearance', page_number,
+                           'failed', 'appearance_inspection_failed')
+            raise
+
+    def annotation_appearances():
+        for page_number, page in enumerate(pdf.pages, 1):
+            for annotation in page.obj.get('/Annots', []):
+                tick()
+                ap = annotation.get('/AP')
+                if ap is None:
+                    continue
+                if not isinstance(ap, pikepdf.Dictionary):
+                    raise ValueError('unsupported appearance dictionary')
+                for kind in ('/N', '/R', '/D'):
+                    value = ap.get(kind)
+                    if value is None:
+                        continue
+                    if isinstance(value, pikepdf.Stream):
+                        yield from isolated(appearance(value, page_number))
+                    elif isinstance(value, pikepdf.Dictionary):
+                        for _, state in value.items():
+                            # Inspect every stored state, not just /AS. State
+                            # names may contain secrets and are never exported.
+                            yield from isolated(appearance(state, page_number))
+                    else:
+                        raise ValueError('unsupported appearance representation')
+
+    def optional_content():
+        properties = pdf.Root.get('/OCProperties')
+        if properties is None:
+            return
+        if not isinstance(properties, pikepdf.Dictionary):
+            raise ValueError('unsupported optional content properties')
+        reference(properties, 'optional_content_properties')
+        representation(properties, 'optional_content', None, 'unsupported',
+                       'optional_layer_content_not_independently_inspected', metadata=True)
+        for group in properties.get('/OCGs', []):
+            tick()
+            if not isinstance(group, pikepdf.Dictionary):
+                raise ValueError('unsupported optional content group')
+            reference(group, 'optional_content_name')
+            yield from value_strings(group.get('/Name'), 'optional_content_name', None)
+            representation(group, 'optional_content', None, 'unsupported',
+                           'optional_layer_content_not_independently_inspected', metadata=True)
 
     def form_values():
         visited.clear()
@@ -328,22 +462,28 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
 
     try:
         for family in (document_info, attachment_fields, annotations, link_uris, bookmarks,
-                       xmp, page_marked_content, form_values, form_metadata, structure_replacement_text, structure_alt_text):
+                       xmp, page_marked_content, form_values, form_metadata, structure_replacement_text,
+                       structure_alt_text, annotation_appearances, optional_content):
             started = perf_counter()
             before = errors
+            before_limitations = limitations
             count = 0
             finished = False
             try:
                 for item in isolated(family()):
                     count += 1
+                    if on_value_reference is not None:
+                        on_value_reference(pending_value_reference)
+                    pending_value_reference = None
                     yield item
                 finished = errors == before
             finally:
                 if on_family is not None:
+                    limited = limitations > before_limitations
                     on_family({'family': family.__name__,
-                               'status': 'completed' if finished and count else 'skipped' if finished else 'failed',
-                               'applicable': bool(count) if finished else True if count else None,
-                               'reason': 'selected_strings_inspected' if finished and count else
+                               'status': 'partial' if finished and limited else 'completed' if finished and count else 'skipped' if finished else 'failed',
+                               'applicable': True if limited else bool(count) if finished else True if count else None,
+                               'reason': 'unsupported_representations_remain' if finished and limited else 'selected_strings_inspected' if finished and count else
                                          'no_selected_strings_observed' if finished else 'family_inspection_incomplete',
                                'presence_check_completed': finished,
                                'strings_inspected': count,

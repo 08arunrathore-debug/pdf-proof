@@ -32,7 +32,10 @@ def parse_report(data):
     if details is None:
         raise ValueError('missing validation details')
     findings = []
+    seen = set()
     for rule in details.findall('rule'):
+        if rule.get('status') not in ('passed', 'failed'):
+            raise ValueError('invalid validator rule status')
         if rule.get('status') != 'failed':
             continue
         clause = rule.get('clause', '')
@@ -41,6 +44,10 @@ def parse_report(data):
         failed = rule.get('failedChecks', '')
         if specification != 'ISO 14289-1:2014' or not re.fullmatch(r'[0-9.]+', clause) or not test.isdigit() or not failed.isdigit() or int(failed) == 0:
             raise ValueError('invalid validator rule')
+        identity = (clause, int(test))
+        if identity in seen:
+            raise ValueError('duplicate validator rule')
+        seen.add(identity)
         findings.append({'module': 'accessibility', 'rule_id': f'veraPDF:{clause}:{test}',
                          'result_type': 'review', 'severity': 'high', 'source': 'verapdf', 'page': None,
                          'count': int(failed), 'profile': 'PDF/UA-1', 'validator_version': VERSION,
@@ -50,6 +57,13 @@ def parse_report(data):
         raise ValueError('inconsistent validation status')
     if report.get('isCompliant') == 'false' and not findings:
         raise ValueError('missing failed rules')
+    # Real XML includes aggregates. Reject contradictions instead of trusting
+    # either the summary or the individual rules in isolation.
+    for attribute, expected in (('failedRules', len(findings)),
+                                ('failedChecks', sum(f['count'] for f in findings))):
+        value = details.get(attribute)
+        if value is not None and (not value.isdigit() or int(value) != expected):
+            raise ValueError('inconsistent validation counts')
     return findings
 
 

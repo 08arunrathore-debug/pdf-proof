@@ -30,8 +30,7 @@ Verified in this checkpoint:
   veraPDF, an explicitly approved synthetic baseline and real configured OCR.
 - Real English/Hindi and browser OCR execute with local best models.
 - Failed workers retain unknown applicability and unavailable stage timings.
-- PR #53 is merged as main 65fad9e and integrated into this branch; no merge
-  authorization is inferred for PR #54.
+- PR #53 is merged as main 65fad9e and integrated into this branch; PR #54 subsequently merged as `4b3e9cb` after all nine checks passed.
 
 Broader field representations remain Phase 3 work.
 
@@ -39,17 +38,19 @@ Broader field representations remain Phase 3 work.
 
 | Phase | Remaining work and acceptance evidence |
 | --- | --- |
-| 2 Validator | Re-run all 297 locked UA-1 cases; retain raw-output parity and unresolved RowSpan discrepancy; inspect official newer-profile support |
-| 3 Content | Representation-by-representation fixtures, inspected-versus-inventoried semantics, cross-object matching and bounded optional-content coverage |
-| 4 Redaction | Extend supported paint/clip/transformation evidence with approved/defective pairs; preserve distinction between confirmed matches and visual observations |
-| 5 OCR | Real labeled occurrence metrics, WER/CER, rotation/deskew/noise variants, English/Hindi and measured time/memory; independent model comparison |
+| 2 Validator | Verified all 297 locked UA-1 cases: full raw-output parity, 296/297 reviewed expectation agreement, unresolved upstream RowSpan question retained; UA-2/WTPDF investigated separately. See docs/phase-two-validator-verification.md; PR #55 merged at `d03d256` after all ten integrated CI jobs passed |
+| 3 Content | Scoped extension implemented: 13 selected families, native annotation appearances, mixed XMP and associated-reference inventory; 22 paired outcomes verified. General bidirectional reconstruction, exhaustive optional layers and arbitrary font programs remain unsupported; see [Phase 3 evidence](docs/phase-three-content-coverage.md); PR #56 merged at `32f9b03` after all ten integration checks passed |
+| 4 Redaction | Grouped opaque-path suppression implemented with 16 labelled rotation/clip controls; confirmed matches remain separate. Transparency, image overlays and exact glyph attribution remain partial; see [Phase 4 evidence](docs/phase-four-grouped-redaction.md) |
+| 5 OCR | 26 labelled synthetic stress cases, 104 measured configurations, CER/WER/occurrence metrics and optional bounded rotation candidates implemented; real holdouts, automatic deskew and independent engine comparison remain; see [Phase 5 evidence](docs/phase-five-ocr-quality.md) |
 | 6 Accessibility | Masked per-change insertion/removal/replacement/reorder explanations and explicit mixed-change ambiguity implemented; self/swapped/32-page reference controls verified. Broader tag semantics and human AT evidence remain; see [Phase 6 evidence](docs/phase-six-change-explanations.md) |
 | 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
 | 8 Reports | Profile-aware filters, policy examples, schema migration, exact provenance and remediation; retain masking |
-| 9 Frontend | Profile controls, batch/progress/cancel and genuine browser interaction tests at desktop/mobile sizes |
+| 9 Frontend | Seven profiles, batch/per-document progress, subprocess cancellation and cleanup, retry, report filtering/download, keyboard/preferences/responsive controls, and real Chromium desktop/mobile interactions implemented. Page preview/navigation and page-level progress remain unsupported |
 | 10 Hardening | Peak memory, cancellation, parser limits, temporary cleanup, large/batch throughput and failure isolation |
 | 11 Packaging | Fresh-wheel/source parity and real Linux/Windows/macOS validator/OCR checks for the final integrated revision |
 | 12 Handoff | Guides/templates/acceptance evidence with customer interviews, live exports, AT review and paid pilot explicitly human-dependent |
+
+Phase 9 was merged in PR #63; see [the frontend workflow record](docs/phase-nine-frontend-workflow.md).
 
 Each phase must start from updated main and have a separately reviewed PR.
 Merging requires explicit authorization and passing required checks. The current

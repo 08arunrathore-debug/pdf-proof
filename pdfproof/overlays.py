@@ -20,14 +20,20 @@ def rendered_change(page, obj, target, text_objects):
             return bitmap.to_pil().convert('RGB')
         finally:
             bitmap.close()
-    active = ctypes.c_int()
-    if not raw.FPDFPageObj_GetIsActive(obj.raw, ctypes.byref(active)) or not active.value:
-        raise ValueError('unresolved object state')
-    disabled_text = []
+    paths = list(obj) if isinstance(obj, (list, tuple)) else [obj]
+    if not paths or len(paths) > 64:
+        raise RuntimeError('overlay shape limit')
+    for path in paths:
+        state = ctypes.c_int()
+        if not raw.FPDFPageObj_GetIsActive(path.raw, ctypes.byref(state)) or not state.value:
+            raise ValueError('unresolved object state')
+    disabled_paths, disabled_text = [], []
     before = snapshot()
-    if not raw.FPDFPageObj_SetIsActive(obj.raw, False):
-        raise ValueError('unresolved object state')
     try:
+        for path in paths:
+            if not raw.FPDFPageObj_SetIsActive(path.raw, False):
+                raise ValueError('unresolved object state')
+            disabled_paths.append(path)
         without_path = snapshot()
         for text_obj in text_objects:
             state = ctypes.c_int()
@@ -37,11 +43,14 @@ def rendered_change(page, obj, target, text_objects):
                 raise ValueError('unresolved text state')
             disabled_text.append(text_obj)
         without_both = snapshot()
-        if not raw.FPDFPageObj_SetIsActive(obj.raw, True):
-            raise ValueError('unresolved object state')
+        for path in disabled_paths:
+            if not raw.FPDFPageObj_SetIsActive(path.raw, True):
+                raise ValueError('unresolved object state')
         without_text = snapshot()
     finally:
-        restored = raw.FPDFPageObj_SetIsActive(obj.raw, active.value)
+        restored = True
+        for path in disabled_paths:
+            restored = raw.FPDFPageObj_SetIsActive(path.raw, True) and restored
         for text_obj in disabled_text:
             restored = raw.FPDFPageObj_SetIsActive(text_obj.raw, True) and restored
         if not restored:
@@ -106,31 +115,44 @@ def observe(page, page_findings, page_number):
                for box in (f.get('bounds') or [])]
     if not matches:
         return []
-    prior_text, output = [], []
-    rendered = 0
+    # Preserve paint order while collecting all candidate shapes. A single-path
+    # counterfactual cannot reveal glyphs hidden by a second identical shape.
+    prior_text, candidates = [], []
     for obj in objects(page):
         try:
+            box = normalized_bbox(page_bounds(obj), page.get_bbox(), page.get_rotation())
             if obj.type == raw.FPDF_PAGEOBJ_TEXT:
-                prior_text.append((normalized_bbox(page_bounds(obj), page.get_bbox(), page.get_rotation()), obj))
+                prior_text.append((box, obj))
             elif obj.type == raw.FPDF_PAGEOBJ_PATH and opaque_filled(obj):
-                box = normalized_bbox(page_bounds(obj), page.get_bbox(), page.get_rotation())
-                rectangular = rectangle(obj)
-                for term_index, target in matches:
-                    if overlap(box, target) and any(overlap(text, target) for text, _ in prior_text):
-                        rendered += 1
-                        if rendered > 20:
-                            raise RuntimeError('overlay render limit')
-                        evidence = rendered_change(page, obj, target, [text_obj for text_box, text_obj in prior_text if overlap(text_box, target)])
-                        if evidence is None:
-                            continue
-                        output.append({'module': 'privacy', 'rule_id': 'PRIV-OVERLAY-001' if rectangular else 'PRIV-OVERLAY-002',
-                                       'result_type': 'review', 'severity': 'high', 'source': 'page_graphics',
-                                       'page': page_number, 'term_index': term_index, 'bounds': [box],
-                                       'rendered_pixel_change': True, 'rendered_occlusion': evidence,
-                                       'description': ('A later opaque filled rectangle suppresses rendered glyph pixels in a region containing a supplied term.' if rectangular else
-                                                       'A later filled path suppresses rendered glyph pixels in a matched region; the painted shape may not overlap every matched glyph.'),
-                                       'action': 'Review whether text remains recoverable and whether the rectangle obscures it.'})
+                candidates.append((box, obj, len(prior_text)))
         except ValueError:
-            # Off-page or degenerate objects do not establish an overlap.
             continue
+    output, rendered = [], 0
+    for term_index, target in matches:
+        selected = [(box, obj, preceding) for box, obj, preceding in candidates
+                    if overlap(box, target) and any(overlap(prior_text[i][0], target) for i in range(preceding))]
+        if not selected:
+            continue
+        if len(selected) > 64:
+            raise RuntimeError('overlay shape limit')
+        # Only text preceding every selected path is attributable to this group.
+        texts = [text_obj for text_box, text_obj in prior_text[:selected[0][2]] if overlap(text_box, target)]
+        rendered += 1
+        if rendered > 20:
+            raise RuntimeError('overlay render limit')
+        evidence = rendered_change(page, [obj for _, obj, _ in selected], target, texts)
+        if evidence is None:
+            continue
+        grouped = len(selected) > 1
+        rectangular = not grouped and rectangle(selected[0][1])
+        output.append({'module': 'privacy', 'rule_id': 'PRIV-OVERLAY-003' if grouped else 'PRIV-OVERLAY-001' if rectangular else 'PRIV-OVERLAY-002',
+                       'result_type': 'review', 'severity': 'high', 'source': 'page_graphics',
+                       'page': page_number, 'term_index': term_index,
+                       'bounds': [box for box, _, _ in selected], 'shape_count': len(selected),
+                       'attribution': 'preceding_text_objects_in_matched_region',
+                       'rendered_pixel_change': True, 'rendered_occlusion': evidence,
+                       'description': ('A group of later opaque filled paths suppresses rendered glyph pixels in a matched region; individual shape contributions are not established.' if grouped else
+                                       'A later opaque filled rectangle suppresses rendered glyph pixels in a region containing a supplied term.' if rectangular else
+                                       'A later filled path suppresses rendered glyph pixels in a matched region; the painted shape may not overlap every matched glyph.'),
+                       'action': 'Review whether text remains recoverable and whether the painted paths obscure it; coverage does not prove irreversible removal.'})
     return output

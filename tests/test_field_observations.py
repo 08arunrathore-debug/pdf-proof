@@ -11,7 +11,7 @@ def test_empty_selected_families_have_verified_scoped_absence():
         pdf.add_blank_page()
         families, refs = [], []
         assert list(object_strings(pdf, on_family=families.append, on_reference=refs.append)) == []
-        assert len(families) == 11
+        assert len(families) == 13
         assert all(f['status'] == 'skipped' and f['applicable'] is False for f in families)
         assert all(f['presence_check_completed'] for f in families)
         assert all(f['reason'] == 'no_selected_strings_observed' for f in families)
