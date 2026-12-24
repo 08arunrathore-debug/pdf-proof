@@ -25,14 +25,13 @@ def _resolve(executable):
     return None
 
 
-def _first_version_line(output):
+def _first_version_line(output, product):
     # Retain only a recognized product/version token. Tool output can contain
     # installation paths, environment variables or other user-local details.
-    match = re.search(r'(?i)\b(veraPDF|Tesseract)\s+(?:version\s*)?v?([0-9]+(?:\.[0-9A-Za-z]+){1,3})', output)
+    match = re.search(r'\b' + re.escape(product) + r'\s+(?:version\s*)?v?([0-9]+(?:\.[0-9]+)+[0-9A-Za-z._+-]*)', output, re.IGNORECASE)
     if match is None:
         return None
-    name = 'Tesseract' if match.group(1).lower() == 'tesseract' else 'veraPDF'
-    return f'{name} {match.group(2)}'
+    return f'{product} {match.group(1)}'
 
 
 def _probe_tool(name, executable, timeout, expected=None, major_at_least=None):
@@ -53,11 +52,11 @@ def _probe_tool(name, executable, timeout, expected=None, major_at_least=None):
     except OSError:
         return {'name': name, 'status': 'unavailable', 'version': None,
                 'guidance': 'Check the local executable path and its permissions.'}
-    version = _first_version_line(result.stdout or '')
+    version = _first_version_line(result.stdout or '', name)
     if result.returncode != 0 or version is None:
         return {'name': name, 'status': 'version_check_failed', 'version': None,
                 'guidance': 'Run the tool locally with --version and inspect its installation.'}
-    if expected is not None and expected not in version:
+    if expected is not None and version != f'{name} {expected}':
         return {'name': name, 'status': 'version_mismatch', 'version': version,
                 'expected': expected, 'guidance': 'Install the pinned veraPDF version 1.30.4.'}
     if major_at_least is not None:
@@ -68,6 +67,13 @@ def _probe_tool(name, executable, timeout, expected=None, major_at_least=None):
                     'guidance': 'Install Tesseract 5 or newer.'}
     return {'name': name, 'status': 'available', 'version': version,
             'guidance': 'Available locally.'}
+
+
+def _model_present(path):
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
 
 
 def inspect(*, verapdf=None, ocr=None, ocr_data=None, ocr_languages='eng', timeout=10):
@@ -100,7 +106,7 @@ def inspect(*, verapdf=None, ocr=None, ocr_data=None, ocr_languages='eng', timeo
         data_dir = Path(ocr_data)
         if data_dir.is_dir():
             available = [lang for lang in dict.fromkeys(ocr_languages.split('+'))
-                         if (data_dir / (lang + '.traineddata')).is_file()]
+                         if _model_present(data_dir / (lang + '.traineddata'))]
             missing = [lang for lang in dict.fromkeys(ocr_languages.split('+')) if lang not in available]
             status = 'available' if not missing else 'incomplete'
         else:
@@ -108,7 +114,7 @@ def inspect(*, verapdf=None, ocr=None, ocr_data=None, ocr_languages='eng', timeo
         result['optional'].append({'name': 'OCR language data', 'status': status,
                                    'languages_available': available, 'languages_missing': missing,
                                    'guidance': 'Provision the pinned local tessdata_best files for each missing language.'
-                                   if missing else 'Requested local language data is available.'})
+                                   if missing else 'Requested local language files are present and nonempty; OCR inference is not tested.'})
     elif ocr is not None:
         result['optional'].append({'name': 'OCR language data', 'status': 'not_checked',
                                    'languages': list(dict.fromkeys(ocr_languages.split('+'))),

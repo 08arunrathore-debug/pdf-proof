@@ -38,7 +38,9 @@ without opening documents or making network requests.
 
 The new `pdfproof doctor` command checks Python 3.11+, installed pikepdf and
 pypdfium2, and (when explicitly supplied) local veraPDF/Tesseract versions and
-OCR model availability. It performs no PDF access and no network requests.
+OCR model file presence (nonempty files). This is not a model hash or inference
+check. Core versions are installed distribution metadata, not native import
+verification. The command performs no PDF access and no network requests.
 Machine-readable output uses schema 1.0, omits executable/model paths and keeps
 missing optional integrations separate from core installation failure.
 
@@ -93,5 +95,8 @@ doctor unit tests cover core readiness, missing/incompatible tools, timeout,
 sanitized versions, model availability and invalid settings. The rebuilt wheel
 passed source parity plus installed CLI and sync/async web checks; its installed
 `pdfproof doctor --json` returned schema 1.0 and a ready core environment.
-These local Linux results do not substitute for the branch's hosted Windows and
-macOS matrix, which is still pending.
+These historical local Linux results describe the pre-integration Phase 11
+branch. The reconciled revision adds eleven regression cases, including exact
+validator product/version matching and empty model rejection. The configured
+real validator and OCR tests now also verify the doctor with their provisioned
+executables and models. The reconciled revision must pass its hosted matrix.

@@ -21,6 +21,7 @@ from .overlays import observe
 from .ocr import inspect_ocr
 
 PAGE_OBJECT_MAX_DEPTH = 15
+WORKER_TERMINATE_GRACE_SECONDS = 2
 
 
 def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, scope, output):
@@ -327,6 +328,27 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
         output.put(result)
 
 
+def stop_worker(process):
+    """Bound worker shutdown and escalate when native parsing ignores terminate."""
+    if process.is_alive():
+        try:
+            process.terminate()
+        except OSError:
+            # It may have exited between is_alive() and the OS stop request.
+            pass
+        process.join(timeout=WORKER_TERMINATE_GRACE_SECONDS)
+        if process.is_alive():
+            try:
+                process.kill()
+            except OSError:
+                pass
+            process.join(timeout=WORKER_TERMINATE_GRACE_SECONDS)
+    else:
+        # The process is already reaped, so join is immediate.
+        process.join()
+    return process.is_alive()
+
+
 def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, scope='full', timeout=30, max_bytes=100 * 1024 * 1024, max_pages=1000, ocr=None, ocr_renderer=None, ocr_languages='eng', ocr_data=None, ocr_orientations='upright'):
     ctx = multiprocessing.get_context('spawn')
     output = ctx.Queue(maxsize=1)
@@ -336,11 +358,13 @@ def inspect_file(path, checks, *, terms=(), match_mode='exact', baseline=None, s
         result = output.get(timeout=timeout)
     except queue.Empty:
         result = {'error': 'worker_timeout' if process.is_alive() else 'worker_failed'}
-    if process.is_alive():
-        process.terminate()
-    process.join()
+    # A parser can be stuck in native code and ignore cooperative termination;
+    # stop_worker escalates to kill while keeping the join bounded.
+    termination_failed = stop_worker(process)
     output.close()
     output.join_thread()
+    if termination_failed:
+        result = {'error': 'worker_termination_failed'}
     result['file'] = str(path)
     result['scope'] = scope
     result['coverage'] = {

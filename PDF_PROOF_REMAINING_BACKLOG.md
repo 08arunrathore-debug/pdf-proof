@@ -46,11 +46,13 @@ Broader field representations remain Phase 3 work.
 | 7 Corpus | Conservative source/exact-duplicate partition and supervised-eligibility gate implemented; 3,033-entry metadata inventory verified. Reviewed near-duplicate/license/label provenance and independent holdout results remain; see [Phase 7 evidence](docs/phase-seven-corpus-partitions.md) |
 | 8 Reports | Script-free document/severity/page/rule/source/type/module-coverage filters implemented; keyboard desktop/mobile checks verified. Pointer-host automation, broader provenance/remediation and complete profile CI examples remain; see [Phase 8 evidence](docs/phase-eight-report-filters.md) |
 | 9 Frontend | Seven profiles, batch/per-document progress, subprocess cancellation and cleanup, retry, report filtering/download, keyboard/preferences/responsive controls, and real Chromium desktop/mobile interactions implemented. Page preview/navigation and page-level progress remain unsupported |
-| 10 Hardening | Peak memory, cancellation, parser limits, temporary cleanup, large/batch throughput and failure isolation |
+| 10 Hardening | Implemented bounded worker terminate/kill cleanup and failure isolation; reproducible sampled memory/temp-storage benchmarks cover page-count, table, nested tagged, image, OCR and mixed-batch synthetic inputs. Real-document and long-run budgets remain unmeasured |
 | 11 Packaging | Implemented a no-network `pdfproof doctor`, clean-wheel doctor/UI smoke and exact install handoff. The wheel remains the supported pilot format; no external OCR/veraPDF/models are bundled. Hosted Windows/macOS validation and distribution notice review remain pending |
 | 12 Handoff | Guides/templates/acceptance evidence with customer interviews, live exports, AT review and paid pilot explicitly human-dependent |
 
 Phase 9 was merged in PR #63; see [the frontend workflow record](docs/phase-nine-frontend-workflow.md).
+
+Phase 10 evidence and current limitations are recorded in [the performance and reliability checkpoint](docs/phase-ten-performance-reliability.md) and its [historical measurement JSON](docs/verification/phase-ten-resource-benchmark.json) and [integrated qualification measurement JSON](docs/verification/phase-ten-integrated-resource-benchmark.json).
 
 Each phase must start from updated main and have a separately reviewed PR.
 Merging requires explicit authorization and passing required checks. The current

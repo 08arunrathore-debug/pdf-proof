@@ -256,6 +256,18 @@ not implemented. Automated Chromium coverage exercises desktop and mobile
 workflows but does not replace screen-reader or human acceptance review. See the
 [Phase 9 workflow record](docs/phase-nine-frontend-workflow.md).
 
+
+### Performance and cancellation evidence
+
+The optional `benchmark` extra enables reproducible synthetic workloads that
+records wall time, inspection-stage timing, sampled process-tree RSS and
+temporary storage. The benchmark includes page-count, table, nested tagged,
+image, OCR (when configured) and failure-isolated batch cases. Samples are
+lower bounds, not customer capacity claims. See the
+[Phase 10 performance and reliability record](docs/phase-ten-performance-reliability.md)
+and [historical aggregate measurements](docs/verification/phase-ten-resource-benchmark.json)
+and [integrated qualification measurements](docs/verification/phase-ten-integrated-resource-benchmark.json).
+
 ### Diagnose a local installation
 
 Run `pdfproof doctor` after installing the wheel to check the Python runtime and
@@ -270,6 +282,9 @@ pdfproof doctor --json
 
 The command makes no network requests and opens no PDFs. It reports only tool
 versions and language names; it does not print supplied executable or model paths.
+Model availability means the requested local files exist and are nonempty,
+not that OCR inference has been validated. Core versions are installed
+distribution metadata, not native import tests.
 Missing optional tools remain informational unless a path was explicitly
 requested. A configured but unavailable or incompatible tool returns exit 1.
 See the [Phase 11 packaging handoff](docs/phase-eleven-packaging-handoff.md).

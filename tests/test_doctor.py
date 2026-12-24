@@ -104,3 +104,49 @@ def test_invalid_language_and_timeout_are_rejected_before_probing(monkeypatch):
         doctor.inspect(ocr=Path('/missing'), ocr_languages='../private')
     with pytest.raises(ValueError, match='timeout'):
         doctor.inspect(timeout=61)
+
+
+@pytest.mark.parametrize('output,expected', [
+    ('veraPDF 1.30.4', 'available'),
+    ('veraPDF 11.30.4', 'version_mismatch'),
+    ('veraPDF 1.30.40', 'version_mismatch'),
+    ('veraPDF 1.30.4-beta', 'version_mismatch'),
+    ('veraPDF 1.30.4+other', 'version_mismatch'),
+    ('Tesseract 1.30.4', 'version_check_failed'),
+])
+def test_validator_requires_exact_pinned_product_and_version(monkeypatch, output, expected):
+    monkeypatch.setattr(doctor, '_resolve', lambda _: 'local-validator')
+    monkeypatch.setattr(doctor.subprocess, 'run', lambda command, **kwargs:
+                        subprocess.CompletedProcess(command, 0, stdout=output))
+    result = doctor.inspect(verapdf='validator')
+    assert result['optional'][0]['status'] == expected
+    assert doctor.exit_code(result) == (0 if expected == 'available' else 1)
+
+
+@pytest.mark.parametrize('output,expected', [
+    ('Tesseract 5.5.1', 'available'),
+    ('Tesseract 4.1.1', 'version_mismatch'),
+    ('veraPDF 5.5.1', 'version_check_failed'),
+    ('veraPDF 1.30.4\nTesseract 5.5.1', 'available'),
+])
+def test_ocr_checks_the_requested_product_not_first_other_tool(monkeypatch, output, expected):
+    monkeypatch.setattr(doctor, '_resolve', lambda _: 'local-ocr')
+    monkeypatch.setattr(doctor.subprocess, 'run', lambda command, **kwargs:
+                        subprocess.CompletedProcess(command, 0, stdout=output))
+    result = doctor.inspect(ocr='ocr')
+    assert result['optional'][1]['status'] == expected
+    assert doctor.exit_code(result) == (0 if expected == 'available' else 1)
+
+
+def test_empty_model_file_is_incomplete(tmp_path, capsys):
+    (tmp_path / 'eng.traineddata').touch()
+    (tmp_path / 'hin.traineddata').write_bytes(b'nonempty synthetic model')
+    assert main(['doctor', '--json', '--ocr-data', str(tmp_path),
+                 '--ocr-languages', 'eng+hin']) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result['status'] == 'attention'
+    models = result['optional'][-1]
+    assert models['status'] == 'incomplete'
+    assert models['languages_available'] == ['hin']
+    assert models['languages_missing'] == ['eng']
+    assert str(tmp_path) not in str(result)
