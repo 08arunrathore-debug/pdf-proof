@@ -1,7 +1,10 @@
 # Phase 5 checkpoint — measured OCR quality and orientation candidates
 
-This branch starts independently from main `4b3e9cb`. Integrate reviewed phases
-in order; this branch does not copy the unmerged Phase 2–4 implementation.
+The original Phase 5 branch started independently from main `4b3e9cb`.
+The historical metrics below describe that checkpoint, not the integrated
+Phase 2–5 runtime. This integration preserves the previously verified
+Phase 2–4 implementation and the Phase 9 batch workflow. The CLI-only
+rotation option remains opt-in; the web interface does not expose it.
 
 ## Reproducible evaluation
 
@@ -146,3 +149,25 @@ passes all 13 tests. The configured full suite passes **327 tests, zero skips,
 installation, CLI/web smoke, source parity,
 and the real rotated-image control also pass locally. Windows confirmation is
 left to the new hosted CI run; local Linux results do not substitute for it.
+
+## Integrated Phase 5 verification (2026-12-24)
+
+Local verification on the exact Phase 4 integration tree
+`42dbc1a7cf88acc72848476ff0b1838d3860a16c`, with the Phase 5 changes
+integrated, collected 429 tests. The full configured Linux/Python 3.12 suite
+ran in two disjoint file-based shards: **215 passed in 138.48 seconds** and
+**214 passed in 127.84 seconds**, zero skips. The pinned veraPDF 1.30.4
+validator, locked corpus fixtures and English/Hindi best OCR models were
+enabled. The focused Phase 5 suite separately passed all 13 tests. A fresh
+wheel build, source parity, installed CLI and local web smoke checks passed.
+The browser dependency extra remains available; the hosted cross-platform
+matrix and Chromium workflow must still verify this integrated revision.
+
+An independently generated rotated image-only synthetic PDF from the locked
+English source gave zero OCR findings with upright-only recognition and one
+masked review finding with quarter-turn candidates at 180 and 270 degrees.
+The maximum count remained one (not two); both CLI profile checks
+returned incomplete exit 2 and the source hash remained unchanged. The
+current integration does not claim customer-document accuracy or a new
+104-execution timing/memory benchmark; the metrics above remain the original
+authored-development evidence.

@@ -4,7 +4,18 @@ This audit is **in progress**, not the final repository-wide verdict.
 Audit starting baseline: main `2e4ce51be86541a5087692ce1b07891cea54b3cc`.
 Dependency update: PR #53 is now merged as main `65fad9e`; its runtime and CI
 changes are incorporated through a merge into the open Phase 1 branch.
-PR #54 is prepared for review and is not claimed merged.
+PR #54 was merged as `4b3e9cb3c186a5547eddbdb05949f97b3b9415de`.
+Phase 2 starts from that freshly fetched main; no open PRs were present.
+
+## Current Phase 3 checkpoint
+
+Phase 3 originally started from `4b3e9cb` (merged PR #54). PR #55 was
+merged at `d03d256` after all ten integrated CI jobs passed. The earlier
+branch narrative below is historical. This Phase 3 candidate incorporates
+that merged validator work and adds selected-field v2;
+see [capabilities, measured results and exclusions](docs/phase-three-content-coverage.md).
+The broader roadmap and human acceptance gates remain incomplete; no overall
+completion percentage is inferred from these regression results.
 
 ## Confirmed findings
 
@@ -84,3 +95,15 @@ with real veraPDF and English/Hindi OCR configured. Fresh-wheel source parity,
 legacy JSON/HTML references and browser upload smoke checks passed. The preceding
 87f682a revision passed all nine CI jobs; the completed head receives its own
 CI run before review readiness is finalized.
+
+
+## Phase 2 verification checkpoint
+
+From main `4b3e9cb`, the final configured suite passed 322 tests with zero skips.
+The real pinned UA-1 audit completed 297/297 cases with exact raw XML/parser rule
+and count parity, unchanged PDFs and no execution failures. Reviewed expectation
+agreement remains 296/297; the unresolved RowSpan case is preserved. New guards
+reject incomplete corpus manifests, duplicate/unknown rule records and inconsistent
+aggregate counts. See [the Phase 2 report](docs/phase-two-validator-verification.md)
+for provenance, superseded attempts and current CI limits. Later phases and the
+repository-wide completion scores remain outstanding.

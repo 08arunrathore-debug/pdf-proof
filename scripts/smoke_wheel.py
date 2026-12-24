@@ -113,6 +113,7 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
 
     # Verify packaged UI assets and real HTTP -> CLI reports outside the checkout.
     import base64
+    import time
     from urllib.request import Request, urlopen
     web = subprocess.Popen([str(python), '-m', 'pdfproof.web'], cwd=work,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -121,11 +122,14 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
         if not url.startswith('http://127.0.0.1:'):
             raise SystemExit('Installed web interface did not start')
         origin = url.rstrip('/')
-        if b'Check your document' not in urlopen(origin, timeout=10).read():
+        if b'Check your documents' not in urlopen(origin, timeout=10).read():
             raise SystemExit('Installed wheel omitted UI assets')
         session = json.load(urlopen(origin + '/api/session', timeout=10))
+        if set(session['profiles']) != {'native-text', 'standard-privacy', 'extended-privacy',
+                                       'ocr-assisted', 'pdfua-machine', 'tagged-order', 'combined'}:
+            raise SystemExit('Installed UI omitted a declared inspection profile')
         payload = json.dumps({'pdf': base64.b64encode((work / 'fixtures' / 'defective.pdf').read_bytes()).decode(),
-                              'checks': ['privacy'], 'scope': 'native-text', 'terms': 'SYNTHETIC-ID-4826'}).encode()
+                              'profile': 'native-text', 'terms': 'SYNTHETIC-ID-4826'}).encode()
         request = Request(origin + '/api/check', payload, headers={'Content-Type': 'application/json',
                           'Origin': origin, 'X-PDFProof-Token': session['token']})
         summary = json.load(urlopen(request, timeout=110))
@@ -134,6 +138,22 @@ with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
         for field in ('html', 'json'):
             if b'SYNTHETIC-ID-4826' in urlopen(origin + summary[field], timeout=10).read():
                 raise SystemExit('Installed web report disclosed a term')
+        request = Request(origin + '/api/jobs', payload, headers={'Content-Type': 'application/json',
+                          'Origin': origin, 'X-PDFProof-Token': session['token']})
+        submitted = json.load(urlopen(request, timeout=10))
+        deadline = time.monotonic() + 30
+        while True:
+            job = json.load(urlopen(origin + '/api/jobs/' + submitted['id'], timeout=10))
+            if job['state'] == 'completed':
+                break
+            if job['state'] == 'failed' or time.monotonic() >= deadline:
+                raise SystemExit(f'Installed asynchronous UI check failed: {job.get("error", job["state"])}')
+            time.sleep(.05)
+        if job['result']['exit_code'] != 1 or job['result']['profile'] != 'native-text':
+            raise SystemExit('Installed asynchronous profile check returned an unexpected result')
+        for field in ('html', 'json'):
+            if b'SYNTHETIC-ID-4826' in urlopen(origin + job['result'][field], timeout=10).read():
+                raise SystemExit('Installed asynchronous report disclosed a supplied term')
     finally:
         web.terminate()
         web.communicate(timeout=15)

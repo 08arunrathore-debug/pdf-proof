@@ -120,7 +120,7 @@ Reading-order resolver `tag-order-v7` replaces earlier versions. After human rev
 
 ## Engineering case study
 
-For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.netlify.app/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.netlify.app/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
+For a higher-level explanation of the inspection scope, evidence and release limitations, see the [PDF Proof case study](https://arunrathore.arunlabs.co.in/projects/pdf-proof/). For the distinction between visual masking and permanent redaction, see [How to redact a PDF permanently and verify it](https://arunrathore.arunlabs.co.in/blog/how-to-redact-a-pdf-permanently/). The repository's tests and implementation status remain the authority for supported checks.
 
 
 ## Public corpus audit and optional OCR
@@ -227,7 +227,31 @@ The percentage is completed mandatory stages divided by mandatory stages, not
 detection accuracy or a document-safety percentage. Incomplete coverage returns
 2 even when a confirmed blocking finding is retained.
 
+Selected-field privacy coverage now includes supported native annotation
+appearances, including inactive widget states, and mixed-content XMP. Findings
+identify stored content and original containers; they do not certify what is
+visible. Optional layers, unsupported appearance content and unverified
+bidirectional mappings remain incomplete. See the
+[Phase 3 coverage and reproducible fixtures](docs/phase-three-content-coverage.md).
+
 Optional `--ocr-orientations quarter-turns` checks rendered pages at four
 orientations within the same OCR deadline. Candidate counts are not added
 together. OCR remains review-only and incomplete. See the
 [measured OCR quality and limitations](docs/phase-five-ocr-quality.md).
+
+### Local batch review (Phase 9)
+
+The browser UI accepts up to 20 PDFs per batch (20 MiB each) and runs one local
+check at a time. Choose one of the seven inspection profiles or select **Custom**
+to set modules and scope. Each file receives an independent outcome and
+sanitized HTML/JSON report; unreadable documents do not stop the batch. You can
+filter outcomes, retry failed/cancelled files and cancel the active check plus
+remaining work. Cancellation removes private temporary data and does not turn
+an incomplete check into a pass. Reports stay local until the server stops.
+
+Sensitive terms are cleared after each batch. Re-enter them before retrying.
+Only OCR languages configured when starting the server can be selected. Progress
+is per document, not per page. Page previews and clickable PDF coordinates are
+not implemented. Automated Chromium coverage exercises desktop and mobile
+workflows but does not replace screen-reader or human acceptance review. See the
+[Phase 9 workflow record](docs/phase-nine-frontend-workflow.md).
