@@ -55,8 +55,9 @@ The cross-platform test matrix exercises the CLI doctor and clean-wheel
 workflow. The local doctor unit suite verifies sanitized versions, missing and
 timeout states, OCR language models and JSON output. Optional OCR provisioning uses the source-locked model hashes. A
 transient HTTP 429 while provisioning Tesseract models is retried with a finite
-backoff; permanent HTTP failures, TLS validation errors, and model hash/size
-mismatches still fail closed. See `tests/test_prepare_ocr.py` for the retry and
+backoff. The setup honors numeric and HTTP-date `Retry-After` values without
+shortening the provider delay, within a bounded total wait budget. Permanent HTTP
+failures, TLS validation errors, and model hash/size mismatches still fail closed. See `tests/test_prepare_ocr.py` for the retry and
 integrity controls.
 
 ## Standalone installer decision
@@ -84,8 +85,10 @@ or installer publication is authorized by this work.
 
 ## Local verification
 
-On the Phase 11 branch, the configured full suite passed **473 tests with zero
-skips**, including the pinned validator corpus and English/Hindi OCR. Eight
+On the Phase 11 branch after honoring both Retry-After formats, the configured
+full suite passed **486 tests with zero skips**, including the pinned validator
+corpus and English/Hindi OCR. The retry suite includes provider HTTP-date
+responses and bounded defer behavior. Eight
 doctor unit tests cover core readiness, missing/incompatible tools, timeout,
 sanitized versions, model availability and invalid settings. The rebuilt wheel
 passed source parity plus installed CLI and sync/async web checks; its installed
