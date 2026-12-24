@@ -15,6 +15,7 @@ pdfproof-web = "pdfproof.web:main"
 
 [project.optional-dependencies]
 test = ["pytest==9.2.0"]
+browser = ["playwright==1.66.1"]
 
 [tool.setuptools.packages.find]
 include = ["spike*", "pdfproof*"]

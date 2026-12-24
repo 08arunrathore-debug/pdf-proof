@@ -1,8 +1,9 @@
 # Phase 4 checkpoint — grouped opaque-path observations
 
-This independent branch starts from main `4b3e9cb`, after the Phase 3 branch was
-verified locally. Review and integrate PR #55, then Phase 3, then this change.
-Their broader completion claims are not copied into this branch.
+This checkpoint originally started independently from main `4b3e9cb`.
+It has been integrated with Phase 2 (PR #55) and Phase 3 (PR #56) after
+both their main integration suites passed. The current integration base is
+`32f9b036891ae68bb88939fc971974627ff7db0d`.
 
 ## Fixed failure
 
@@ -75,3 +76,12 @@ The 43-test affected set passed. Real local veraPDF 1.30.4 and English/Hindi
 Tesseract best-model integrations were enabled. This branch has fewer tests
 than the Phase 3 branch because it starts independently from main and does not
 copy the unmerged Phase 3 tests. Cross-platform CI is separate.
+
+## Integrated validation (24 December 2026)
+
+The integrated runtime source and fixtures passed 411 local tests, with five
+optional validator/OCR cases skipped in the available environment. A fresh-wheel
+installation and privacy/accessibility CLI and web smoke also passed. These
+results cover the combined Phase 2–4 source, not customer accuracy. The two
+documentation updates record the verified Phase 3 merge; hosted CI for this
+integrated PR remains pending.
