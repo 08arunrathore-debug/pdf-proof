@@ -118,7 +118,7 @@ def test_failure_in_one_privacy_stage_preserves_independent_results(
         def is_alive(self):
             return False
 
-        def join(self):
+        def join(self, timeout=None):
             pass
 
     class CompletedContext:

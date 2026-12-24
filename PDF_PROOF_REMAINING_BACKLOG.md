@@ -47,11 +47,13 @@ Broader field representations remain Phase 3 work.
 | 7 Corpus | Versioned ground truth and development/calibration/holdout separation, hash/near-duplicate grouping, independent accuracy denominators |
 | 8 Reports | Profile-aware filters, policy examples, schema migration, exact provenance and remediation; retain masking |
 | 9 Frontend | Seven profiles, batch/per-document progress, subprocess cancellation and cleanup, retry, report filtering/download, keyboard/preferences/responsive controls, and real Chromium desktop/mobile interactions implemented. Page preview/navigation and page-level progress remain unsupported |
-| 10 Hardening | Peak memory, cancellation, parser limits, temporary cleanup, large/batch throughput and failure isolation |
+| 10 Hardening | Implemented bounded worker terminate/kill cleanup and failure isolation; reproducible sampled memory/temp-storage benchmarks cover page-count, table, nested tagged, image, OCR and mixed-batch synthetic inputs. Real-document and long-run budgets remain unmeasured |
 | 11 Packaging | Fresh-wheel/source parity and real Linux/Windows/macOS validator/OCR checks for the final integrated revision |
 | 12 Handoff | Guides/templates/acceptance evidence with customer interviews, live exports, AT review and paid pilot explicitly human-dependent |
 
 Phase 9 implementation is in a separate branch/PR from updated main; see [the frontend workflow record](docs/phase-nine-frontend-workflow.md).
+
+Phase 10 evidence and current limitations are recorded in [the performance and reliability checkpoint](docs/phase-ten-performance-reliability.md) and its [measurement JSON](docs/verification/phase-ten-resource-benchmark.json).
 
 Each phase must start from updated main and have a separately reviewed PR.
 Merging requires explicit authorization and passing required checks. The current

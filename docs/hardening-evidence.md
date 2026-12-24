@@ -60,3 +60,18 @@ this pilot; they are not silently counted as completed checks.
 No release is published. A versioned review wheel is produced by the existing
 build/smoke commands; publication remains a separate maintainer action after the
 human and distribution gates are satisfied.
+
+
+## Phase 10 reliability measurements
+
+The original four-fixture benchmark is retained as a labeled correctness
+control. The expanded, optional [resource benchmark](verification/phase-ten-resource-benchmark.json)
+adds page-count, nested tagged, table, image, mixed-batch and configured OCR
+workloads. It reports process-tree RSS and temporary size sampled every 20 ms,
+wall and stage timings, exact tool versions and input hashes. A run is a host
+snapshot, not a customer SLA or representative capacity guarantee. See the
+[method and limitations](phase-ten-performance-reliability.md).
+
+The inventory worker shutdown now bounds terminate/join and escalates to kill;
+termination failure has its own incomplete reason. The tests cover both the
+normal stop and the race where a process exits just before the OS stop request.
