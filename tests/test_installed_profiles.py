@@ -43,7 +43,7 @@ def test_installed_limited_profiles_preserve_their_required_incompleteness(profi
     assert result.returncode == 2
     report = json.loads(output.read_text(encoding='utf-8'))
     doc = report['documents'][0]
-    assert report['schema_version'] == '0.2'
+    assert report['schema_version'] == '0.3'
     assert report['policy']['status'] == 'incomplete'
     assert doc['inspection']['profile'] == profile
     assert doc['inspection']['coverage']['required'] == sum(map(len, PROFILES[profile].values()))

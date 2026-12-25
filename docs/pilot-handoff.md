@@ -3,8 +3,9 @@
 This handoff is for a supervised evaluation of the current wheel on synthetic
 or explicitly approved local PDFs. PDF Proof runs locally and does not upload
 documents. A report is evidence for the declared inspection scope, not a
-certificate that a document is safe or accessible. Keep PDFs, terms and reports
-private; reports can contain paths and fingerprints.
+certificate that a document is safe or accessible. Reports omit source paths by
+default but contain fingerprints; the CLI can include paths only through the
+explicit `--include-input-paths` option. Keep PDFs, terms and reports private.
 
 ## 1. Install and check the local environment
 

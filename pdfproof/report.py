@@ -211,7 +211,7 @@ def render_html(report):
                 parts.append(f'<li>Page {text(page["page"])}: <code>{text(page["reason"])}</code></li>')
             parts.append('</ul>')
         parts.append('<details class="technical"><summary>Document identity &amp; technical details</summary><dl>'
-                     f'<dt>Input path</dt><dd>{text(doc["file"])}</dd><dt>SHA-256</dt><dd><code>{text(doc.get("sha256", "unavailable"))}</code></dd>')
+                     f'<dt>Document reference</dt><dd>{text(doc["file"])}</dd><dt>SHA-256</dt><dd><code>{text(doc.get("sha256", "unavailable"))}</code></dd>')
         if doc.get('verapdf'):
             validator = doc['verapdf']
             parts.append(f'<dt>veraPDF</dt><dd>{text(validator["status"])} · {text(validator.get("reason", validator.get("profile", "")))} · {text(validator.get("version", "version unavailable"))}</dd>')

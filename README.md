@@ -39,7 +39,7 @@ Exact, case-sensitive matching is the default. `--match normalized` applies Unic
 
 Privacy checks also discover recognizable email and phone patterns in native page text, even without a terms file. These are informational review items, not automatic privacy-policy blocks. Reports include page, count, pattern type, and a document-local occurrence group for repeated values; they do not include the values themselves. Matching is heuristic and does not cover every phone or email format, image text, or non-page fields. A 10,000-match per-document limit fails inspection if exceeded.
 
-Pass `--html report.html` alongside `--out report.json` for a self-contained offline HTML view of the same findings and coverage. Each file is replaced atomically, but the two replacements are not a transaction: an error writing the second file can leave the first updated. Reports display input paths with supplied terms masked; unrelated private path information can remain. Screenshots and external resources are not included.
+Pass `--html report.html` alongside `--out report.json` for a self-contained offline HTML view of the same findings and coverage. Each file is replaced atomically, but the two replacements are not a transaction: an error writing the second file can leave the first updated. Reports use anonymous `Document N` labels by default and omit local input paths. Add `--include-input-paths` only when a report must preserve local paths; supplied terms are still masked from those paths. Screenshots and external resources are not included.
 
 The inventory counts page link annotations and embedded-file references in name trees, catalog/page associated files and file-attachment annotations. Counts are references by source, so a file referenced in multiple places can be counted more than once. Full-scope known-term checks also inspect name-tree keys and selected file-specification filenames and descriptions; repeated references can produce repeated findings. Link URI actions and supported named GoTo/direct destinations are searched for supplied terms; other destination types, some attachment representations and embedded-file contents remain uninspected. Pages with no extractable native text are listed in JSON and HTML. In full-scope privacy checks, pages containing images are also flagged when native text is present; this marks native-text coverage partial because image content remains uninspected. If page-object inspection fails, the page is marked unresolved while extracted text findings are retained. Image detection does not prove that an image is visible or that the page is a scan. Optional local OCR is available as described below; it remains review-only and incomplete.
 
@@ -61,7 +61,7 @@ For an experimental reading-order comparison, provide an already reviewer-approv
 Optional machine validation: install veraPDF **1.30.4** separately, then supply `--checks accessibility --verapdf /path/to/verapdf` (on Windows, supply the installed executable or launcher path). PDF Proof requests its PDF/UA-1 profile and retains rule identifiers and failed-check counts, without copying validator descriptions or document content. A missing validator, timeout, wrong version, malformed output, or unexpected profile is reported as a failed validator stage. Overall accessibility coverage remains partial: machine checks do not replace human review or complete reading-order mapping, and the CLI continues to exit 2. The default timeout applies separately to the inventory worker and validator. veraPDF is a separately installed dependency with its own license; consult [veraPDF documentation](https://docs.verapdf.org/).
 
 
-`--fail-on` sets the severity threshold for confirmed matches and veraPDF findings; review items remain for human decision. Results include per-stage coverage and a policy outcome. Incomplete required coverage takes precedence over blocking findings (exit 2); completed checks return 1 for blocking findings or 0 otherwise. Full-scope modules remain partial and return 2. The native-text-only workflow below can return 0 or 1 within its stated scope. Supplied terms in document paths are redacted using the selected matching mode; if a supplied term would still occur verbatim in either serialized report, both reports are withheld and the command returns 2.
+`--fail-on` sets the severity threshold for confirmed matches and veraPDF findings; review items remain for human decision. Results include per-stage coverage and a policy outcome. Incomplete required coverage takes precedence over blocking findings (exit 2); completed checks return 1 for blocking findings or 0 otherwise. Full-scope modules remain partial and return 2. The native-text-only workflow below can return 0 or 1 within its stated scope. If `--include-input-paths` is selected, supplied terms in paths are redacted using the selected matching mode; if a supplied term would still occur verbatim in either serialized report, both reports are withheld and the command returns 2.
 
 A bounded overlay review observes opaque filled paths painted after located term
 matches, including selected transformed nested forms. Four local render states
@@ -208,11 +208,12 @@ excludes reading-order regression and human accessibility review; it is not a
 PDF/UA conformance certificate. The same scope is available in the configured UI.
 See [current coverage and verification](docs/pilot-coverage-completion.md).
 
-### Explicit inspection profiles (schema 0.2)
+### Explicit inspection profiles (schema 0.3)
 
 Use `--profile` to select a versioned set of mandatory checks. The complete
 [profile matrix](PDF_PROOF_COVERAGE_MATRIX.md) lists scope and exclusions.
-Legacy `--scope` commands keep schema 0.1 and its deterministic sample contract.
+Legacy `--scope` commands use schema 0.2. Both report shapes use anonymous
+document labels by default; `--include-input-paths` opts into local paths.
 
 ```sh
 pdfproof check candidate.pdf --profile native-text --terms terms.txt --out native.json --html native.html

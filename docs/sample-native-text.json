@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "documents": [
     {
       "sha256": "29edd648b1740ad05e49df4debc58d7d03b4592560b6c588e840bf80617e6188",
@@ -32,7 +32,7 @@
         "alignment": null,
         "approval": "not_requested"
       },
-      "file": "fixtures/approved.pdf",
+      "file": "Document 1",
       "coverage": {
         "privacy": {
           "status": "completed",

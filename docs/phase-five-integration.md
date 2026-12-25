@@ -84,7 +84,7 @@ job was queued when checked. All three real-veraPDF jobs passed. This records a
 specific run, not a claim about subsequent commits.
 
 The installed-wheel smoke also compares scoped JSON and HTML with the checked-in
-sanitized reference. Only input path and file hash are normalized; coverage,
+sanitized reference. Only document reference and file hash are normalized; coverage,
 policy, findings and the remaining report content must match. It tests installed
 commands outside the checkout, including a real HTTP upload and masked downloads.
 
