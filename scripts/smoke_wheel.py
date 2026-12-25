@@ -4,8 +4,9 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import zipfile
+
+from smoke_cleanup import smoke_directory
 
 root = Path(__file__).resolve().parent.parent
 wheels = list((root / 'dist').glob('*.whl'))
@@ -20,7 +21,7 @@ with zipfile.ZipFile(wheels[0]) as archive:
             if not source.is_file() or source.read_bytes() != archive.read(name):
                 raise SystemExit('Wheel contains stale or mismatched package files; clean build/ and rebuild')
 
-with tempfile.TemporaryDirectory(prefix='pdfproof-wheel-') as temporary:
+with smoke_directory() as temporary:
     work = Path(temporary)
     env = work / 'env'
     subprocess.run([sys.executable, '-m', 'venv', str(env)], check=True)

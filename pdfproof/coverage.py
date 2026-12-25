@@ -31,7 +31,7 @@ def stage_evidence(document, module, stage):
     sources = {
         'native_text': {'page_text'}, 'contact_discovery': {'contact_pattern'},
         'ocr': {'rendered_page_ocr'}, 'verapdf': {'verapdf'},
-        'reading_order': {'tag_structure'},
+        'reading_order': {'tag_structure'}, 'catalog_presence': {'document_catalog'},
     }
     matched = []
     for finding in document.get('findings', []):
