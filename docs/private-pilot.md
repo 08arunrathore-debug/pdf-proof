@@ -1,5 +1,9 @@
 # Private pilot runbook
 
+For a short operator checklist, install preflight and synthetic exercise, start
+with the [pilot handoff](pilot-handoff.md). This runbook provides the expanded
+supervised-session guidance and feedback template.
+
 This is a preparation guide for a supervised, local pilot. PDF Proof is a preview: privacy and accessibility coverage are incomplete, veraPDF is optional and general baseline comparison remains incomplete. Full-scope checks currently exit with code **2**; the explicitly selected native-text-only workflow can return 0 or 1 within its limited scope. Do not use it as the sole basis for approving or blocking a release. The complete export–check–fix–rerun workflow and paid-pilot goals in the build plan have not yet been validated with users.
 
 ## Before the session
