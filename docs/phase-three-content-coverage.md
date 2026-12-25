@@ -41,7 +41,7 @@ scope. Unicode exact/normalized matching remains explicit.
 ## Scope and schema compatibility
 
 The mandatory stages and names of the seven profiles are unchanged. Profile
-schema 0.2 retains its contract structure; the field extractor's explicitly named
+schema 0.3 retains its contract structure; the field extractor's explicitly named
 scope changes from v1 to v2. Clients must not assume exactly eleven families.
 New representation records separate presence, metadata inspected, native content
 inspected, completed/partial/unsupported/failed status, reason and original
@@ -62,10 +62,13 @@ unverified bidirectional mapping, unsupported appearance representations and
 resource limits remain 2. Native-only and accessibility-only requests retain
 their own requirements; unrequested modules do not gate them.
 
-Legacy schema 0.1 and the published native-text JSON/HTML reference retain their
-structure. Additional findings/sources may appear where content was previously
-missed. Older baseline approval manifests are unaffected: the tagged-order
-resolver is unchanged by this phase.
+Legacy report schema is now 0.2 and profile schema is 0.3. The document `file`
+value is an anonymous `Document N` label by default. `--include-input-paths`
+explicitly restores the previous path behavior and retains supplied-term masking.
+The published native-text JSON/HTML reference reflects the new label and schema.
+Additional findings/sources may appear where content was previously missed.
+Older baseline approval manifests are unaffected: the tagged-order resolver is
+unchanged by this phase.
 
 ## Bounds and failure isolation
 

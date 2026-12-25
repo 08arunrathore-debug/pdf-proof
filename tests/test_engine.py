@@ -13,7 +13,7 @@ def test_batch_continues_and_reports_incomplete(tmp_path):
     before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in tmp_path.glob('*.pdf')}
     out = tmp_path / 'report.json'
     result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path),
-                             '--checks', 'privacy', '--out', str(out)], capture_output=True)
+                             '--checks', 'privacy', '--include-input-paths', '--out', str(out)], capture_output=True)
     assert result.returncode == 2
     docs = json.loads(out.read_text())['documents']
     assert len(docs) == 5
@@ -208,8 +208,11 @@ def test_html_escapes_paths_and_matches_json_findings(tmp_path):
     terms.write_text(SECRET, encoding='utf-8')
     report = tmp_path / 'report.json'
     html = tmp_path / 'report.html'
-    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(pdf), '--checks', 'privacy',
-                             '--terms', str(terms), '--out', str(report), '--html', str(html)], capture_output=True)
+    result = subprocess.run(
+        [sys.executable, '-m', 'pdfproof.cli', 'check', str(pdf), '--checks', 'privacy',
+         '--terms', str(terms), '--include-input-paths', '--out', str(report), '--html', str(html)],
+        capture_output=True,
+    )
     assert result.returncode == 2
     output = html.read_text()
     doc = json.loads(report.read_text())['documents'][0]
@@ -465,7 +468,7 @@ def test_terms_in_input_path_are_not_reported(tmp_path):
                              '--out', str(report), '--html', str(html)], capture_output=True)
     assert result.returncode == 2
     assert SECRET not in report.read_text() and SECRET not in html.read_text()
-    assert json.loads(report.read_text())['documents'][0]['file'] == '[redacted document 1]'
+    assert json.loads(report.read_text())['documents'][0]['file'] == 'Document 1'
 
 
 def test_report_is_withheld_when_term_matches_boilerplate(tmp_path):
@@ -702,8 +705,11 @@ def test_password_protected_pdf_has_distinct_failure_and_batch_continues(tmp_pat
         pdf.save(encrypted, encryption=pikepdf.Encryption(owner='synthetic-owner', user='synthetic-password'))
     (root / 'valid.pdf').write_bytes((tmp_path / 'approved.pdf').read_bytes())
     report = tmp_path / 'report.json'; html = tmp_path / 'report.html'
-    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(root), '--checks', 'privacy',
-                             '--out', str(report), '--html', str(html)], capture_output=True)
+    result = subprocess.run(
+        [sys.executable, '-m', 'pdfproof.cli', 'check', str(root), '--checks', 'privacy',
+         '--include-input-paths', '--out', str(report), '--html', str(html)],
+        capture_output=True,
+    )
     assert result.returncode == 2
     docs = json.loads(report.read_text())['documents']
     failed = next(d for d in docs if d['file'].endswith('encrypted.pdf'))

@@ -50,7 +50,7 @@ def test_installed_cli_native_scope(kind, expected, interface, tmp_path):
                              '--checks', 'privacy', '--terms', str(terms), '--out', str(output), '--html', str(html)], capture_output=True)
     assert result.returncode == expected
     report = json.loads(output.read_text(encoding='utf-8'))
-    assert report['schema_version'] == ('0.1' if interface == 'scope' else '0.2')
+    assert report['schema_version'] == ('0.2' if interface == 'scope' else '0.3')
     if interface != 'scope':
         assert all(d['inspection']['profile'] == profile for d in report['documents'])
         if kind == 'clean':
