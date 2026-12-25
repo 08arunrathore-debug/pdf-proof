@@ -288,3 +288,7 @@ distribution metadata, not native import tests.
 Missing optional tools remain informational unless a path was explicitly
 requested. A configured but unavailable or incompatible tool returns exit 1.
 See the [Phase 11 packaging handoff](docs/phase-eleven-packaging-handoff.md).
+
+For the short operator checklist and supervised synthetic exercise, see the
+[pilot handoff](docs/pilot-handoff.md). Human acceptance and customer validation
+remain explicitly unverified.
