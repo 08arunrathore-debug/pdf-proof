@@ -20,11 +20,12 @@ CORPUS = {
     'pass': 'd23e975cd682506ff027f16a56ae00e19abbfce47083881def90c003bc1da000',
     'fail': '13b1bb2783599efec203a9080a4233d71c6e45d9f2a8403fdaa7e61049f37500',
 }
+DOWNLOAD_ATTEMPTS = 7
 
 
 def download(url, expected, destination):
     """Retry transport failures, never checksum/size or permanent HTTP errors."""
-    for attempt in range(4):
+    for attempt in range(DOWNLOAD_ATTEMPTS):
         try:
             with urlopen(url, timeout=90) as response:
                 data = response.read(64 * 1024 * 1024 + 1)
@@ -33,10 +34,11 @@ def download(url, expected, destination):
                 raise
             if isinstance(getattr(error, 'reason', None), ssl.SSLCertVerificationError):
                 raise
-            if attempt == 3:
+            if attempt == DOWNLOAD_ATTEMPTS - 1:
                 raise
-            print(f'Retrying pinned download after a transport failure ({attempt + 1}/4).', flush=True)
-            time.sleep(2 ** attempt)
+            delay = min(2 ** attempt, 30)
+            print(f'Retrying pinned download after a transport failure ({attempt + 1}/{DOWNLOAD_ATTEMPTS - 1}); waiting {delay}s.', flush=True)
+            time.sleep(delay)
             continue
         if len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != expected:
             raise ValueError('Downloaded file has an unexpected checksum or size')

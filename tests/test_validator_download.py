@@ -35,7 +35,8 @@ def test_exhausted_network_failure_preserves_existing_destination(tmp_path,monke
     monkeypatch.setattr(provision.time,'sleep',delays.append)
     target=tmp_path/'existing';target.write_bytes(b'previously verified')
     with pytest.raises(URLError):provision.download('https://example.invalid/',SHA,target)
-    assert len(attempts)==4 and delays==[1,2,4]
+    assert len(attempts)==provision.DOWNLOAD_ATTEMPTS
+    assert delays==[1,2,4,8,16,30]
     assert target.read_bytes()==b'previously verified'
 
 
