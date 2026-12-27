@@ -8,7 +8,8 @@ from .appearances import native_appearance
 FIELD_FAMILY_NAMES = frozenset(('document_info', 'attachment_fields', 'annotations',
     'link_uris', 'bookmarks', 'xmp', 'page_marked_content', 'form_values',
     'form_metadata', 'structure_replacement_text', 'structure_alt_text',
-    'annotation_appearances', 'optional_content', 'javascript_actions'))
+    'annotation_appearances', 'optional_content', 'javascript_actions',
+    'external_actions'))
 
 
 def safe_xml(data):
@@ -541,6 +542,103 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
         if isinstance(outlines, pikepdf.Dictionary) and outlines.get('/First') is not None:
             yield from outline_actions(outlines['/First'])
 
+    def external_actions():
+        """Inspect known static targets on external actions without following them."""
+        supported_keys = frozenset(('/URI', '/F', '/UF', '/DOS', '/Mac', '/Unix', '/Win',
+                                    '/D', '/N', '/P', '/T'))
+        external_types = frozenset(('/URI', '/GoToR', '/GoToE', '/Launch',
+                                    '/SubmitForm', '/ImportData', '/Named'))
+        seen = set()
+
+        def target_value(value, action, page_number, depth=0):
+            tick(depth)
+            if isinstance(value, pikepdf.String):
+                yield from located_value(action, 'external_action_target', page_number,
+                                         str(value))
+            elif isinstance(value, pikepdf.Name):
+                yield from located_value(action, 'external_action_target', page_number,
+                                         str(value)[1:])
+            elif isinstance(value, pikepdf.Array):
+                for child in value:
+                    yield from target_value(child, action, page_number, depth + 1)
+            elif isinstance(value, pikepdf.Dictionary):
+                for key in supported_keys:
+                    child = value.get(key)
+                    if child is not None:
+                        yield from target_value(child, action, page_number, depth + 1)
+
+        def visit(action, page_number=None, depth=0):
+            tick(depth)
+            if isinstance(action, pikepdf.Array):
+                for child in action:
+                    yield from visit(child, page_number, depth + 1)
+            elif isinstance(action, pikepdf.Dictionary):
+                identity = action.objgen
+                if identity != (0, 0):
+                    if identity in seen:
+                        return
+                    seen.add(identity)
+                action_type = str(action.get('/S', ''))
+                if action_type in external_types:
+                    reference(action, 'external_action_target', page_number)
+                    for key in supported_keys:
+                        value = action.get(key)
+                        if value is not None:
+                            yield from target_value(value, action, page_number)
+                    representation(action, 'external_actions', page_number, 'partial',
+                                   'external_action_target_not_followed', metadata=True)
+                next_action = action.get('/Next')
+                if next_action is not None:
+                    yield from visit(next_action, page_number, depth + 1)
+
+        def actions_in(container, page_number=None):
+            yield from visit(container.get('/A'), page_number)
+            additional = container.get('/AA')
+            if isinstance(additional, pikepdf.Dictionary):
+                for _, action in additional.items():
+                    yield from visit(action, page_number)
+
+        root = pdf.Root
+        yield from visit(root.get('/OpenAction'))
+        yield from actions_in(root)
+        for page_number, page in enumerate(pdf.pages, 1):
+            yield from actions_in(page.obj, page_number)
+            for annotation in page.obj.get('/Annots', []):
+                yield from actions_in(annotation, page_number)
+        form = root.get('/AcroForm')
+        if isinstance(form, pikepdf.Dictionary):
+            yield from actions_in(form)
+            pending = list(form.get('/Fields', []))
+            while pending:
+                field = pending.pop()
+                tick()
+                if isinstance(field, pikepdf.Dictionary):
+                    yield from actions_in(field)
+                    pending.extend(field.get('/Kids', []))
+        outlines = root.get('/Outlines')
+        if isinstance(outlines, pikepdf.Dictionary):
+            pending = [outlines.get('/First')]
+            seen_outline = set()
+            while pending:
+                node = pending.pop()
+                if node is None:
+                    continue
+                tick()
+                identity = node.objgen if isinstance(node, pikepdf.Dictionary) else (0, 0)
+                if identity != (0, 0):
+                    if identity in seen_outline:
+                        continue
+                    seen_outline.add(identity)
+                if isinstance(node, pikepdf.Dictionary):
+                    yield from actions_in(node)
+                    pending.extend((node.get('/First'), node.get('/Next')))
+
+        names = root.get('/Names')
+        if isinstance(names, pikepdf.Dictionary):
+            # Named destinations can lead to remote files through GoToE actions;
+            # JavaScript name-tree traversal is handled in its own family.
+            yield from visit(names.get('/GoToE'))
+
     def optional_content():
         properties = pdf.Root.get('/OCProperties')
         if properties is None:
@@ -595,7 +693,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
 
     try:
         for family in (document_info, attachment_fields, annotations, link_uris, bookmarks,
-                       javascript_actions, xmp, page_marked_content, form_values, form_metadata,
+                       javascript_actions, external_actions, xmp, page_marked_content, form_values, form_metadata,
                        structure_replacement_text, structure_alt_text, annotation_appearances,
                        optional_content):
             started = perf_counter()

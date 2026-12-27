@@ -12,7 +12,7 @@ handling, local execution, masking and independent module selection.
 
 ## Implemented extension
 
-The selected-field contract is now `selected_reachable_string_fields_v3`.
+The selected-field contract is now `selected_reachable_string_fields_v4`.
 The original eleven families remain; `annotation_appearances`,
 `optional_content`, and `javascript_actions` are additional, separately observed
 families.

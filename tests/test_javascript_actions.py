@@ -19,6 +19,12 @@ TERMS = (
 )
 NAME_TREE_KEY = 'javascript-tree-key-canary-266'
 PAGE_EVENT_KEY = 'additional-event-key-canary-391'
+EXTERNAL_TERMS = (
+    'external-uri-canary-417',
+    'remote-file-canary-528',
+    'remote-destination-canary-639',
+    'launch-parameter-canary-741',
+)
 
 
 def js_action(pdf, text):
@@ -78,7 +84,7 @@ def test_reachable_static_actions_are_found_and_reported_as_partial(tmp_path):
     assert all(finding['page'] in (None, 1) for finding in matches)
     inspection = next(stage for stage in document['inspection']['stages']
                       if stage['stage'] == 'object_fields')['evidence']['inspection']
-    assert inspection['scope'] == 'selected_reachable_string_fields_v3'
+    assert inspection['scope'] == 'selected_reachable_string_fields_v4'
     assert any(family['family'] == 'javascript_actions' and family['status'] == 'partial'
                for family in inspection['families'])
     assert 'javascript_source_not_executed' in serialized
@@ -98,3 +104,46 @@ def test_action_cycles_are_bounded_and_static_match_survives():
     assert ('javascript_action', None, TERMS[0]) in values
     assert not errors
     assert next(family for family in families if family['family'] == 'javascript_actions')['status'] == 'partial'
+
+
+def test_external_action_targets_are_scanned_without_following_or_executing(tmp_path, capsys):
+    path = tmp_path / 'external-actions.pdf'
+    with pikepdf.Pdf.new() as pdf:
+        page = pdf.add_blank_page()
+        page.obj.Annots = pikepdf.Array([
+            pikepdf.Dictionary(Subtype=pikepdf.Name.Link,
+                A=pikepdf.Dictionary(S=pikepdf.Name.URI,
+                                     URI=pikepdf.String('https://example.invalid/' + EXTERNAL_TERMS[0]))),
+            pikepdf.Dictionary(Subtype=pikepdf.Name.Link,
+                A=pikepdf.Dictionary(S=pikepdf.Name.GoToR,
+                    F=pikepdf.String(EXTERNAL_TERMS[1]),
+                    D=pikepdf.Array([pikepdf.String(EXTERNAL_TERMS[2])]))),
+            pikepdf.Dictionary(Subtype=pikepdf.Name.Link,
+                A=pikepdf.Dictionary(S=pikepdf.Name.Launch,
+                    Win=pikepdf.Dictionary(F=pikepdf.String('viewer.exe'),
+                                           P=pikepdf.String(EXTERNAL_TERMS[3])))),
+        ])
+        pdf.save(path)
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    terms = tmp_path / 'terms.txt'
+    terms.write_text('\n'.join(EXTERNAL_TERMS), encoding='utf-8')
+    output = tmp_path / 'report.json'
+    status = main(['check', str(path), '--profile', 'standard-privacy',
+                   '--terms', str(terms), '--out', str(output)])
+    document = json.loads(output.read_text(encoding='utf-8'))['documents'][0]
+    matches = [finding for finding in document['findings']
+               if finding['rule_id'] == 'PRIV-TERM-001']
+    assert status == 2
+    assert {finding['term_index'] for finding in matches} == {1, 2, 3, 4}
+    inspection = next(stage for stage in document['inspection']['stages']
+                      if stage['stage'] == 'object_fields')['evidence']['inspection']
+    external = next(family for family in inspection['families']
+                    if family['family'] == 'external_actions')
+    assert external['status'] == 'partial'
+    assert external['reason'] == 'unsupported_representations_remain'
+    serialized = output.read_text(encoding='utf-8')
+    assert 'external_action_target_not_followed' in serialized
+    assert all(term not in serialized for term in EXTERNAL_TERMS)
+    assert all(term not in capsys.readouterr().out for term in EXTERNAL_TERMS)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before
