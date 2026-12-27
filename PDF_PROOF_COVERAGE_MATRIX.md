@@ -23,7 +23,7 @@ counts are also reported. Unknown applicability stays in the denominator.
 It is neither document safety nor detection accuracy. Excluded stages retain
 their observed results without changing the selected profile's gate.
 
-All eleven selected-field families record timed traversal outcomes. A family
+All selected-field families record timed traversal outcomes. A family
 with no selected strings is inapplicable only after a completed presence check,
 not because extraction failed. Standard privacy can exclude the selected-field
 stage only when every family establishes scoped absence and related inventories
@@ -62,12 +62,15 @@ accept 0.2 before using `--profile`.
 
 `--profile standard-privacy --terms terms.txt` requires both strict supported
 native-text inspection and observed successful traversal of selected reachable
-string fields. The field scope is versioned `selected_reachable_string_fields_v2`:
+string fields. The field scope is versioned `selected_reachable_string_fields_v3`:
 document information strings; attachment reference names/descriptions; supported
 annotation fields and rich text; supported link destinations; bookmarks; bounded
-XMP; marked-content replacement text; form values/names/options; and structure
-ActualText/Alt strings. Evidence records the inspected string count and extractor
-source counts, never the strings themselves.
+XMP; marked-content replacement text; form values/names/options; structure
+ActualText/Alt strings; and static JavaScript action strings and name-tree keys.
+JavaScript source is scanned as text only and is never executed; runtime-built
+values remain outside scope and make the action family partial. Evidence records
+the inspected string count and extractor source counts, never the strings
+themselves.
 
 Embedded payloads, prior revisions, unselected dictionary keys, unsupported value
 types and visual-appearance certification are explicitly excluded. This profile
@@ -76,13 +79,17 @@ malformed XML, failed related inventory, image content, unsupported Form or text
 mapping keeps the result incomplete. Extended/combined privacy stages retain
 their broader incomplete outcomes; they are not promoted by the standard scope.
 
-## Selected-field v2 extension
+## Selected-field v3 extension
 
-The original eleven families plus annotation appearances and optional-content
-metadata now have separate observations. Supported native appearance states,
+The original eleven families plus annotation appearances, optional-content
+metadata and JavaScript actions now have separate observations. Supported native appearance states,
 nested Forms and mixed XML values are inspected without pretending their text
 has visible page rectangles. Selected AF metadata is also found on annotations,
 structure elements, reachable XObjects and appearances; payload contents remain
-uninspected. Optional-layer content, unsupported appearance representations and
-unverified bidirectional mapping keep the required check incomplete.
+uninspected. Static JavaScript action strings are checked in catalog, page,
+annotation, form, bookmark, and JavaScript name-tree locations. Script execution
+and runtime-generated values are excluded; a reachable JavaScript action keeps
+the action family partial. Optional-layer content, unsupported appearance
+representations and unverified bidirectional mapping keep the required check
+incomplete.
 See [Phase 3 scope, limits and evidence](docs/phase-three-content-coverage.md).

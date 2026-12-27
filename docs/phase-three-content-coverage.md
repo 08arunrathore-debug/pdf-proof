@@ -12,9 +12,10 @@ handling, local execution, masking and independent module selection.
 
 ## Implemented extension
 
-The selected-field contract is now `selected_reachable_string_fields_v2`.
-The original eleven families remain; `annotation_appearances` and
-`optional_content` are additional, separately observed families.
+The selected-field contract is now `selected_reachable_string_fields_v3`.
+The original eleven families remain; `annotation_appearances`,
+`optional_content`, and `javascript_actions` are additional, separately observed
+families.
 
 | Representation | Inspection and evidence |
 | --- | --- |
@@ -42,7 +43,7 @@ scope. Unicode exact/normalized matching remains explicit.
 
 The mandatory stages and names of the seven profiles are unchanged. Profile
 schema 0.2 retains its contract structure; the field extractor's explicitly named
-scope changes from v1 to v2. Clients must not assume exactly eleven families.
+scope changes from v2 to v3. Clients must not assume exactly fourteen families.
 New representation records separate presence, metadata inspected, native content
 inspected, completed/partial/unsupported/failed status, reason and original
 container reference. Reference and representation reporting caps are explicit;

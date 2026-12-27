@@ -147,7 +147,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 stage_observations['object_fields'] = {
                     'status': 'failed' if object_fields_error or inventory_failed else 'partial' if representation_limited else 'completed',
                     'reason': object_fields_error or ('object_inventory_unresolved' if inventory_failed else 'unsupported_representations_remain' if representation_limited else 'selected_field_traversal_completed'),
-                    'scope': 'selected_reachable_string_fields_v2',
+                    'scope': 'selected_reachable_string_fields_v3',
                     'strings_inspected': sum(source_counts.values()),
                     'sources': source_counts,
                     'absence_verified': absence_verified,

@@ -8,7 +8,7 @@ from .appearances import native_appearance
 FIELD_FAMILY_NAMES = frozenset(('document_info', 'attachment_fields', 'annotations',
     'link_uris', 'bookmarks', 'xmp', 'page_marked_content', 'form_values',
     'form_metadata', 'structure_replacement_text', 'structure_alt_text',
-    'annotation_appearances', 'optional_content'))
+    'annotation_appearances', 'optional_content', 'javascript_actions'))
 
 
 def safe_xml(data):
@@ -408,6 +408,139 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
                     else:
                         raise ValueError('unsupported appearance representation')
 
+    def javascript_source(action, value, page_number):
+        """Inspect static JS source without evaluating it; keep dynamic code partial."""
+        if isinstance(value, pikepdf.String):
+            source = str(value)
+        elif isinstance(value, pikepdf.Stream):
+            data = value.read_bytes()
+            if len(data) > 8 * 1024 * 1024:
+                representation(action, 'javascript_action', page_number, 'partial',
+                               'javascript_source_size_limit', metadata=True)
+                return
+            try:
+                if data.startswith((b'\xff\xfe\x00\x00', b'\x00\x00\xfe\xff')):
+                    source = data.decode('utf-32')
+                elif data.startswith((b'\xff\xfe', b'\xfe\xff')):
+                    source = data.decode('utf-16')
+                else:
+                    source = data.decode('utf-8-sig')
+            except UnicodeError:
+                source = data.decode('latin-1')
+        else:
+            representation(action, 'javascript_action', page_number, 'unsupported',
+                           'unsupported_javascript_source', metadata=True)
+            return
+        # Static strings can be checked, but runtime-built values and execution
+        # effects are intentionally outside this read-only inspection.
+        representation(action, 'javascript_action', page_number, 'partial',
+                       'javascript_source_not_executed', content=True, metadata=True)
+        yield from located_value(action, 'javascript_action', page_number, source)
+
+    action_visited = set()
+    outline_visited = set()
+
+    def inspect_action(action, page_number=None, depth=0):
+        tick(depth)
+        if isinstance(action, pikepdf.Array):
+            for child in action:
+                yield from inspect_action(child, page_number, depth + 1)
+        elif isinstance(action, pikepdf.Dictionary):
+            identity = action.objgen
+            if identity != (0, 0):
+                if identity in action_visited:
+                    return
+                action_visited.add(identity)
+            reference(action, 'javascript_action', page_number)
+            if action.get('/S') == pikepdf.Name.JavaScript:
+                script = action.get('/JS')
+                if script is not None:
+                    yield from isolated(javascript_source(action, script, page_number))
+            next_action = action.get('/Next')
+            if next_action is not None:
+                yield from inspect_action(next_action, page_number, depth + 1)
+
+    def additional_actions(container, page_number=None):
+        mapping = container.get('/AA')
+        if mapping is None:
+            return
+        if not isinstance(mapping, pikepdf.Dictionary):
+            raise ValueError('unsupported additional actions')
+        reference(mapping, 'javascript_action', page_number)
+        for event, action in mapping.items():
+            yield from located_value(mapping, 'javascript_action_event', page_number,
+                                     str(pikepdf.Name(event))[1:])
+            yield from inspect_action(action, page_number)
+
+    javascript_name_tree_seen = set()
+
+    def javascript_name_tree(node, depth=0):
+        tick(depth)
+        if not isinstance(node, pikepdf.Dictionary):
+            raise ValueError('invalid javascript name tree')
+        identity = node.objgen
+        if identity != (0, 0):
+            if identity in javascript_name_tree_seen:
+                raise ValueError('cyclic javascript name tree')
+            javascript_name_tree_seen.add(identity)
+        reference(node, 'javascript_name_tree')
+        names = node.get('/Names', pikepdf.Array())
+        if not isinstance(names, pikepdf.Array) or len(names) % 2:
+            raise ValueError('invalid javascript name tree')
+        for index in range(0, len(names), 2):
+            for key in value_strings(names[index], 'javascript_name_tree_key', None):
+                yield from located_value(node, key[0], key[1], key[2])
+            yield from inspect_action(names[index + 1], None)
+        for child in node.get('/Kids', []):
+            yield from javascript_name_tree(child, depth + 1)
+
+    def field_actions(node, depth=0):
+        tick(depth)
+        if isinstance(node, pikepdf.Array):
+            for child in node:
+                yield from isolated(field_actions(child, depth + 1))
+        elif isinstance(node, pikepdf.Dictionary):
+            yield from isolated(additional_actions(node))
+            for child in node.get('/Kids', []):
+                yield from isolated(field_actions(child, depth + 1))
+
+    def outline_actions(node, depth=0):
+        while node is not None:
+            tick(depth)
+            identity = node.objgen if isinstance(node, pikepdf.Dictionary) else (0, 0)
+            if identity != (0, 0):
+                if identity in outline_visited:
+                    raise ValueError('cyclic outline actions')
+                outline_visited.add(identity)
+            if not isinstance(node, pikepdf.Dictionary):
+                raise ValueError('unsupported outline actions')
+            yield from isolated(inspect_action(node.get('/A')))
+            yield from isolated(additional_actions(node))
+            child = node.get('/First')
+            if child is not None:
+                yield from isolated(outline_actions(child, depth + 1))
+            node = node.get('/Next')
+
+    def javascript_actions():
+        root = pdf.Root
+        yield from isolated(inspect_action(root.get('/OpenAction')))
+        yield from isolated(additional_actions(root))
+        names = root.get('/Names')
+        if isinstance(names, pikepdf.Dictionary) and names.get('/JavaScript') is not None:
+            yield from isolated(javascript_name_tree(names['/JavaScript']))
+        for page_number, page in enumerate(pdf.pages, 1):
+            yield from isolated(additional_actions(page.obj, page_number))
+            for annotation in page.obj.get('/Annots', []):
+                yield from isolated(inspect_action(annotation.get('/A'), page_number))
+                yield from isolated(additional_actions(annotation, page_number))
+        form = root.get('/AcroForm')
+        if isinstance(form, pikepdf.Dictionary):
+            yield from isolated(additional_actions(form))
+            yield from isolated(field_actions(form.get('/Fields', [])))
+        outlines = root.get('/Outlines')
+        if isinstance(outlines, pikepdf.Dictionary) and outlines.get('/First') is not None:
+            yield from outline_actions(outlines['/First'])
+
     def optional_content():
         properties = pdf.Root.get('/OCProperties')
         if properties is None:
@@ -462,8 +595,9 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
 
     try:
         for family in (document_info, attachment_fields, annotations, link_uris, bookmarks,
-                       xmp, page_marked_content, form_values, form_metadata, structure_replacement_text,
-                       structure_alt_text, annotation_appearances, optional_content):
+                       javascript_actions, xmp, page_marked_content, form_values, form_metadata,
+                       structure_replacement_text, structure_alt_text, annotation_appearances,
+                       optional_content):
             started = perf_counter()
             before = errors
             before_limitations = limitations
