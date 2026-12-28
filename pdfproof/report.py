@@ -225,6 +225,27 @@ def render_html(report):
             inventory = doc['inventory']
             parts.append(f'<dt>Embedded-file references by source</dt><dd><code>{text(inventory.get("embedded_references_by_source", {}))}</code></dd>'
                          f'<dt>Embedded-file contents inspected</dt><dd>{text(inventory.get("embedded_file_contents_inspected", False))}</dd>')
+            pages = inventory.get('page_object_inventory', [])
+            if pages:
+                parts.append('<dt>Page object inventory</dt><dd><div class="table-scroll"><table class="object-inventory"><caption>Object presence only; content is not inspected here</caption><thead><tr>'
+                             '<th scope="col">Page</th><th scope="col">Native text</th><th scope="col">Text objects</th>'
+                             '<th scope="col">Images</th><th scope="col">Forms</th><th scope="col">Paths</th>'
+                             '<th scope="col">Shading</th><th scope="col">Other</th>'
+                             '<th scope="col">Image-only candidate</th></tr></thead><tbody>')
+                for record in pages:
+                    count = record.get('object_counts', {})
+                    candidate = ('Unknown' if record.get('image_only_candidate') is None else
+                                 'Yes' if record['image_only_candidate'] else 'No')
+                    parts.append(f'<tr><th scope="row">{text(record.get("page"))}</th>'
+                                 f'<td>{text(record.get("native_text_present"))}</td>'
+                                 f'<td>{text(count.get("text", "unknown"))}</td>'
+                                 f'<td>{text(count.get("image", "unknown"))}</td>'
+                                 f'<td>{text(count.get("form", "unknown"))}</td>'
+                                 f'<td>{text(count.get("path", "unknown"))}</td>'
+                                 f'<td>{text(count.get("shading", "unknown"))}</td>'
+                                 f'<td>{text(count.get("other", "unknown"))}</td>'
+                                 f'<td>{text(candidate)}</td></tr>')
+                parts.append('</tbody></table></div></dd>')
         parts.append('</dl></details></section>')
     parts.append(f'<footer><strong>PDF Proof</strong><span>Schema version: {text(report["schema_version"])} · Self-contained offline report</span>'
                  '<p>Keep reports private. A finding is evidence to review; missing findings do not establish complete PDF privacy or accessibility.</p></footer></main></body></html>')

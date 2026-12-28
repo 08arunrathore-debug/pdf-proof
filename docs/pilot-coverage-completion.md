@@ -111,7 +111,7 @@ not overall detection accuracy or human accessibility agreement.
 | F02 | Exact/normalized native and selected object-field matches, masked evidence, verified locations | Other representations, unlocatable text; OCR review can miss content |
 | F03 | Bounded rendered glyph suppression under later opaque paths | Review only; images, patterns and arbitrary blend effects |
 | F04 | Native-text email/phone discovery with repeated-value groups | Heuristic international formats; no whole-document precision claim |
-| F05 | Selected attachment/link/bookmark references and image/native-text inventory | Payloads/prior revisions excluded; image presence is not scan certainty |
+| F05 | Selected attachment/link/bookmark references; per-page counts of text, image, form, path, shading and other objects; image-only candidates separated from scan classification | Payloads/prior revisions excluded; object contents are not inspected by inventory; image presence is not scan certainty |
 | F06 | Pinned real veraPDF rules, failures distinct from runner errors | One upstream fixture expectation unresolved; human checks excluded |
 | F07 | Verified reference-pattern mapping, swapped-order regression, approved/hash-bound baselines | Ambiguous tags/anchors explicit; human spoken-order review pending |
 | F08 | Observed stage reasons and declared workflow coverage | Full-scope checks remain incomplete |
