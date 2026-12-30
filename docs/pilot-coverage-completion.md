@@ -108,7 +108,7 @@ not overall detection accuracy or human accessibility agreement.
 | Requirement | Verified pilot behavior | Remaining scope |
 | --- | --- | --- |
 | F01 | Read-only single/batch scans, hash checks, malformed-file continuation | Bounded input/worker limits |
-| F02 | Exact/normalized native and selected object-field matches, masked evidence, verified locations | Other representations, unlocatable text; OCR review can miss content |
+| F02 | Exact/normalized native and selected object-field matches, including static JavaScript and external-action target strings; masked evidence, verified locations | Other representations, dynamically generated script values, un-followed external targets and unlocatable text; OCR review can miss content |
 | F03 | Bounded rendered glyph suppression under later opaque paths | Review only; images, patterns and arbitrary blend effects |
 | F04 | Native-text email/phone discovery with repeated-value groups | Heuristic international formats; no whole-document precision claim |
 | F05 | Selected attachment/link/bookmark references and image/native-text inventory | Payloads/prior revisions excluded; image presence is not scan certainty |
