@@ -32,6 +32,48 @@ def test_rectangle_before_text_does_not_produce_overlay(tmp_path):
     text.close(); page.close(); pdf.close()
 
 
+@pytest.mark.parametrize(('transparent', 'expected'), [(False, True), (True, False)])
+def test_later_image_requires_rendered_glyph_suppression(tmp_path, transparent, expected):
+    import hashlib
+    generate(tmp_path)
+    source = tmp_path / 'image-overlay.pdf'
+    with pikepdf.open(tmp_path / 'approved.pdf') as pdf:
+        page = pdf.pages[0]
+        pixels = pdf.make_stream(bytes([0, 0, 0]))
+        pixels.Type, pixels.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+        pixels.Width = pixels.Height = 1
+        pixels.ColorSpace = pikepdf.Name.DeviceRGB
+        pixels.BitsPerComponent = 8
+        if transparent:
+            mask = pdf.make_stream(bytes([0]))
+            mask.Type, mask.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
+            mask.Width = mask.Height = 1
+            mask.ColorSpace = pikepdf.Name.DeviceGray
+            mask.BitsPerComponent = 8
+            pixels.SMask = mask
+        page.obj.Resources.XObject = pikepdf.Dictionary(Im=pixels)
+        page.obj.Contents = pdf.make_stream(
+            b'BT /F1 12 Tf 72 640 Td (SYNTHETIC-ID-4826) Tj ET\n'
+            b'q 150 0 0 18 70 635 cm /Im Do Q')
+        pdf.save(source)
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    with pdfium.PdfDocument(source) as pdf:
+        page = pdf[0]
+        text = page.get_textpage()
+        bounds = exact_locations(page, text, SECRET, 1)
+        findings = observe(page, [{'source': 'page_text', 'match_mode': 'exact',
+                                   'term_index': 1, 'bounds': bounds}], 1)
+        assert bool(findings) is expected
+        if findings:
+            assert findings[0]['rule_id'] == 'PRIV-OVERLAY-004'
+            assert findings[0]['result_type'] == 'review'
+            assert findings[0]['rendered_occlusion']['suppressed_fraction'] == 1
+            assert SECRET not in str(findings)
+        text.close(); page.close()
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before
+
+
 @pytest.mark.parametrize(('color', 'alpha', 'expected'), [
     ('1 1 1', 1, True),
     ('1 0 0', 1, True),

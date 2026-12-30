@@ -63,14 +63,15 @@ Optional machine validation: install veraPDF **1.30.4** separately, then supply 
 
 `--fail-on` sets the severity threshold for confirmed matches and veraPDF findings; review items remain for human decision. Results include per-stage coverage and a policy outcome. Incomplete required coverage takes precedence over blocking findings (exit 2); completed checks return 1 for blocking findings or 0 otherwise. Full-scope modules remain partial and return 2. The native-text-only workflow below can return 0 or 1 within its stated scope. If `--include-input-paths` is selected, supplied terms in paths are redacted using the selected matching mode; if a supplied term would still occur verbatim in either serialized report, both reports are withheld and the command returns 2.
 
-A bounded overlay review observes opaque filled paths painted after located term
-matches, including selected transformed nested forms. Four local render states
-measure suppression of overlapping text glyph pixels and exclude clipped or
-non-contributing paths. Reports include pixel counts/fraction, not screenshots or
-text. The test modifies object activation only in memory and restores it without
-saving the PDF. Resolution, candidate and traversal limits apply; images, patterns
-and arbitrary blending remain unsupported. An overlay observation is a review
-item, separate from the confirmed supplied-term finding. See the
+A bounded overlay review observes opaque filled paths and later image objects
+painted after located term matches, including selected transformed nested forms.
+Four local render states measure suppression of overlapping text glyph pixels;
+transparent or non-contributing images and clipped or non-contributing paths do
+not produce findings. Reports include pixel counts/fraction, not screenshots or
+text. Object activation changes only in memory and is restored without saving
+the PDF. Resolution, candidate and traversal limits apply; patterns, complex
+transparency and arbitrary blend interactions remain incomplete. An overlay
+observation is a review item, separate from the confirmed supplied-term finding. See the
 [current coverage matrix](docs/pilot-coverage-completion.md).
 
 ## Scoped native-text release gate
