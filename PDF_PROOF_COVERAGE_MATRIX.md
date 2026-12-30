@@ -62,10 +62,11 @@ accept 0.2 before using `--profile`.
 
 `--profile standard-privacy --terms terms.txt` requires both strict supported
 native-text inspection and observed successful traversal of selected reachable
-string fields. The field scope is versioned `selected_reachable_string_fields_v4`:
+string fields. The field scope is versioned `selected_reachable_string_fields_v5`:
 document information strings; attachment reference names/descriptions; supported
 annotation fields and rich text; supported link destinations; bookmarks; bounded
-XMP; marked-content replacement text; form values/names/options; structure
+XMP; marked-content replacement text; AcroForm values/names/options; static XFA
+packet strings; structure
 ActualText/Alt strings; static JavaScript action strings and name-tree keys; and
 selected URI, remote-GoTo, launch, submit-form, import-data and named-action
 target strings. JavaScript source is scanned as text only and is never executed;
@@ -82,10 +83,11 @@ malformed XML, failed related inventory, image content, unsupported Form or text
 mapping keeps the result incomplete. Extended/combined privacy stages retain
 their broader incomplete outcomes; they are not promoted by the standard scope.
 
-## Selected-field v4 extension
+## Selected-field v5 extension
 
 The original eleven families plus annotation appearances, optional-content
-metadata, JavaScript actions and external actions now have separate observations.
+metadata, JavaScript actions, external actions and XFA forms now have separate
+observations.
 Supported native appearance states,
 nested Forms and mixed XML values are inspected without pretending their text
 has visible page rectangles. Selected AF metadata is also found on annotations,
@@ -96,7 +98,9 @@ and runtime-generated values are excluded; a reachable JavaScript action keeps
 the JavaScript family partial. URI, GoToR, GoToE, Launch, SubmitForm, ImportData
 and Named targets are inspected only for selected stored strings. Remote
 documents are never opened and launch actions are never executed. These targets
-remain partial because their referenced content is not followed. Optional-layer content, unsupported appearance
+remain partial because their referenced content is not followed. XFA packet
+strings are checked without executing form scripts or evaluating dynamic layout;
+an XFA form therefore keeps this family partial. Optional-layer content, unsupported appearance
 representations and unverified bidirectional mapping keep the required check
 incomplete.
 See [Phase 3 scope, limits and evidence](docs/phase-three-content-coverage.md).

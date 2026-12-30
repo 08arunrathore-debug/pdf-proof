@@ -9,7 +9,7 @@ FIELD_FAMILY_NAMES = frozenset(('document_info', 'attachment_fields', 'annotatio
     'link_uris', 'bookmarks', 'xmp', 'page_marked_content', 'form_values',
     'form_metadata', 'structure_replacement_text', 'structure_alt_text',
     'annotation_appearances', 'optional_content', 'javascript_actions',
-    'external_actions'))
+    'external_actions', 'xfa_forms'))
 
 
 def safe_xml(data):
@@ -668,6 +668,57 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
                 if annotation.get('/Subtype') == pikepdf.Name.Widget:
                     yield from isolated(walk(annotation, 'form_value', ('/V', '/DV')))
 
+    def xfa_forms():
+        """Scan bounded static XFA packet strings without evaluating XFA logic."""
+        form = pdf.Root.get('/AcroForm')
+        if not isinstance(form, pikepdf.Dictionary):
+            return
+        xfa = form.get('/XFA')
+        if xfa is None:
+            return
+        reference(form, 'xfa_forms')
+        representation(form, 'xfa_forms', None, 'partial',
+                       'xfa_dynamic_rendering_not_evaluated', content=True, metadata=True)
+
+        def packet_values(packet, depth=0):
+            nonlocal nodes
+            tick(depth)
+            if isinstance(packet, pikepdf.Stream):
+                data = packet.read_bytes()
+            elif isinstance(packet, pikepdf.String):
+                data = str(packet).encode('utf-8')
+                if not data.lstrip().startswith(b'<'):
+                    yield from located_value(packet, 'xfa_value', None, str(packet))
+                    return
+            else:
+                raise ValueError('unsupported XFA packet representation')
+            root = safe_xml(data)
+            for element in root.iter():
+                nodes += 1
+                if nodes > max_nodes:
+                    raise ValueError('object traversal limit')
+                for value in (element.text, element.tail):
+                    if value:
+                        yield from located_value(packet, 'xfa_value', None, value)
+                for value in element.attrib.values():
+                    yield from located_value(packet, 'xfa_attribute', None, value)
+                if len(element) and ((element.text or '').strip() or
+                                     any((child.tail or '').strip() for child in element)):
+                    yield from located_value(packet, 'xfa_mixed_text', None,
+                                             ''.join(element.itertext()))
+
+        if isinstance(xfa, (pikepdf.Stream, pikepdf.String)):
+            yield from packet_values(xfa)
+            return
+        if not isinstance(xfa, pikepdf.Array) or len(xfa) % 2:
+            raise ValueError('unsupported XFA packet list')
+        for index in range(0, len(xfa), 2):
+            name, packet = xfa[index], xfa[index + 1]
+            if not isinstance(name, pikepdf.String):
+                raise ValueError('unsupported XFA packet name')
+            yield from located_value(form, 'xfa_packet_name', None, str(name))
+            yield from packet_values(packet)
+
     def form_metadata():
         visited.clear()
         form = pdf.Root.get('/AcroForm')
@@ -693,7 +744,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
 
     try:
         for family in (document_info, attachment_fields, annotations, link_uris, bookmarks,
-                       javascript_actions, external_actions, xmp, page_marked_content, form_values, form_metadata,
+                       javascript_actions, external_actions, xmp, page_marked_content, form_values, xfa_forms, form_metadata,
                        structure_replacement_text, structure_alt_text, annotation_appearances,
                        optional_content):
             started = perf_counter()
