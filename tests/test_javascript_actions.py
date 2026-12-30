@@ -84,7 +84,7 @@ def test_reachable_static_actions_are_found_and_reported_as_partial(tmp_path):
     assert all(finding['page'] in (None, 1) for finding in matches)
     inspection = next(stage for stage in document['inspection']['stages']
                       if stage['stage'] == 'object_fields')['evidence']['inspection']
-    assert inspection['scope'] == 'selected_reachable_string_fields_v4'
+    assert inspection['scope'] == 'selected_reachable_string_fields_v5'
     assert any(family['family'] == 'javascript_actions' and family['status'] == 'partial'
                for family in inspection['families'])
     assert 'javascript_source_not_executed' in serialized
