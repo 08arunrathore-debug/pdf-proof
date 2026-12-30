@@ -55,7 +55,7 @@ def test_profile_cli_reports_scoped_outcome(fixture, expected, tmp_path):
     assert main(['check', str(tmp_path / 'fixtures' / fixture), '--profile', 'native-text',
                  '--terms', str(terms), '--out', str(output), '--html', str(html)]) == expected
     report = json.loads(output.read_text())
-    assert report['schema_version'] == '0.2'
+    assert report['schema_version'] == '0.3'
     assert report['documents'][0]['inspection']['coverage']['percentage'] == 100
     stage = report['documents'][0]['inspection']['stages'][0]
     assert stage['duration_reason'] == 'measured'
@@ -142,7 +142,7 @@ def test_standard_scope_completes_only_with_observed_field_traversal(fixture, ex
     fields = next(s for s in doc['inspection']['stages'] if s['stage'] == 'object_fields')
     assert fields['status'] == 'completed'
     evidence = fields['evidence']['inspection']
-    assert evidence['scope'] == 'selected_reachable_string_fields_v2'
+    assert evidence['scope'] == 'selected_reachable_string_fields_v4'
     assert evidence['strings_inspected'] == sum(evidence['sources'].values())
     assert 'embedded_payloads' in evidence['exclusions']
     assert 'stage_observations' not in doc

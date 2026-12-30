@@ -56,7 +56,7 @@ def test_paired_representations_through_cli(tmp_path, kind, source, exit_code, l
             with pikepdf.open(candidate) as pdf:
                 assert isinstance(pdf.get_object((ref['object_number'], ref['generation'])), pikepdf.Stream)
     stage = next(s for s in document['inspection']['stages'] if s['stage']=='object_fields')
-    assert stage['evidence']['inspection']['scope']=='selected_reachable_string_fields_v2'
+    assert stage['evidence']['inspection']['scope']=='selected_reachable_string_fields_v4'
     if kind in ('normal','split','nested','states','actual'):
         rep = stage['evidence']['inspection']['representations'][0]
         assert rep['content_inspected'] is True and rep['object_present'] is True

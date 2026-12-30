@@ -1,8 +1,8 @@
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "documents": [
     {
-      "sha256": "206cd19885e356865cb0077b3c7b6c9f759765f07858da3ca7f8b04856867dfa",
+      "sha256": "d9daaae7199ecd78e6527063b08817da1aaf5f406a2940ad180ba7a48449cc43",
       "inventory": {
         "pages": 1,
         "tagged": true,
@@ -50,7 +50,7 @@
         "alignment": null,
         "approval": "not_requested"
       },
-      "file": "fixtures/approved.pdf",
+      "file": "Document 1",
       "coverage": {
         "privacy": {
           "status": "completed",
