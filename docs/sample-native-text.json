@@ -2,7 +2,7 @@
   "schema_version": "0.2",
   "documents": [
     {
-      "sha256": "29edd648b1740ad05e49df4debc58d7d03b4592560b6c588e840bf80617e6188",
+      "sha256": "d9daaae7199ecd78e6527063b08817da1aaf5f406a2940ad180ba7a48449cc43",
       "inventory": {
         "pages": 1,
         "tagged": true,
@@ -18,7 +18,25 @@
         },
         "embedded_file_contents_inspected": false,
         "attachment_inventory_scope": "name_tree_catalog_page_and_file_annotations",
-        "attachment_inventory_status": "completed"
+        "attachment_inventory_status": "completed",
+        "page_object_inventory": [
+          {
+            "page": 1,
+            "status": "completed",
+            "reason": "object_presence_counted",
+            "native_text_present": true,
+            "object_counts": {
+              "text": 2,
+              "image": 0,
+              "form": 0,
+              "path": 0,
+              "shading": 0,
+              "other": 0
+            },
+            "object_contents_inspected": false,
+            "image_only_candidate": false
+          }
+        ]
       },
       "findings": [],
       "page_coverage": [],
