@@ -10,7 +10,7 @@ This is a preparation guide for a supervised, local pilot. PDF Proof is a previe
 
 - Recruit the template developer and release reviewer from each participating team. Agree on two consecutive release exercises, a contact for feedback, and which documents are approved for local use. Start with the synthetic files in this repository.
 - Obtain the project source or a wheel from a trusted project maintainer. Use Python 3.11 or newer. Installation requires network access to download dependencies; the inspection itself is local.
-- Keep candidate PDFs, terms files and reports in a private working directory. Reports contain document paths and fingerprints. Never include real secrets in filenames. Do not send PDFs, terms, reports, or screenshots to the project team without the owner's explicit agreement.
+- Keep candidate PDFs, terms files and reports in a private working directory. Reports omit local paths by default but contain document fingerprints. Use `--include-input-paths` only when path references are needed, and treat those reports as private. Never include real secrets in filenames. Do not send PDFs, terms, reports, or screenshots to the project team without the owner's explicit agreement.
 - Confirm that the reviewer understands that a missing finding is not evidence of removal or accessibility, and that pattern findings are review prompts, not automatic privacy failures.
 
 ## Install and run the synthetic exercise
