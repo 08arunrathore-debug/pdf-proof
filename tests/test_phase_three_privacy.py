@@ -82,7 +82,7 @@ def test_whitespace_only_text_operator_preserves_findings_but_is_currently_unres
     assert all(TERM not in value for value in (text, markup, result.stdout.decode(), result.stderr.decode()))
 
 
-def test_normalized_term_in_filename_is_masked(tmp_path):
+def test_normalized_term_in_filename_is_omitted_by_default(tmp_path):
     name = 'SYNTHETIC-PRIVATE-9826'
     source = tmp_path / (name + '.pdf')
     make_split_text_fixture(source, leak=False)
@@ -94,6 +94,6 @@ def test_normalized_term_in_filename_is_masked(tmp_path):
                              '--out', str(output), '--html', str(html)], capture_output=True)
     assert result.returncode == 2
     report_text, markup = output.read_text(encoding='utf-8'), html.read_text(encoding='utf-8')
-    assert json.loads(report_text)['documents'][0]['file'] == '[redacted document 1]'
+    assert json.loads(report_text)['documents'][0]['file'] == 'Document 1'
     assert name not in report_text + markup
     assert name.encode() not in result.stdout + result.stderr

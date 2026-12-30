@@ -143,7 +143,7 @@ def test_oversized_input_does_not_stop_mixed_batch(tmp_path):
     report = tmp_path / 'report.json'
     result = subprocess.run(
         [sys.executable, '-m', 'pdfproof.cli', 'check', str(tmp_path), '--checks', 'privacy',
-         '--scope', 'native-text', '--terms', str(terms), '--out', str(report)],
+         '--scope', 'native-text', '--terms', str(terms), '--include-input-paths', '--out', str(report)],
         capture_output=True, check=False,
     )
     assert result.returncode == 2

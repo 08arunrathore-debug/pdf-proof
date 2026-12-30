@@ -82,7 +82,7 @@ def exercise(browser, origin, work, viewport):
         assert SECRET not in text and 'defective.pdf' not in text
         if extension == 'json':
             data = json.loads(text)
-            assert data['schema_version'] == '0.2'
+            assert data['schema_version'] == '0.3'
             assert data['documents'][0]['inspection']['profile'] == 'native-text'
             assert data['policy']['status'] == 'blocked'
     # Rerun a corrected selection using drag/drop browser events.

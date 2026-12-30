@@ -56,6 +56,8 @@ def main(argv=None):
     check.add_argument('--match', choices=('exact', 'normalized'), default='exact', help='term matching mode')
     check.add_argument('--out', type=Path, required=True, help='JSON output path')
     check.add_argument('--html', type=Path, help='optional offline HTML report path')
+    check.add_argument('--include-input-paths', action='store_true',
+                       help='include local source paths in reports (avoid when sharing reports)')
     check.add_argument('--fail-on', choices=('info', 'low', 'medium', 'high', 'critical'), default='high', help='blocking severity threshold')
     check.add_argument('--timeout', type=float, default=30)
     approve = sub.add_parser('approve-baseline', help='record explicit approval of a supported baseline')
@@ -228,8 +230,12 @@ def main(argv=None):
                 if coverage['status'] != 'skipped':
                     coverage['status'] = 'failed'
                     coverage['reason'] = 'input_changed_or_unavailable'
-    # File paths are document-derived and may themselves contain supplied terms.
+    # Exported reports omit local paths by default. When explicitly requested,
+    # retain the existing guard that redacts any supplied terms from a path.
     for index, document in enumerate(documents, 1):
+        if not args.include_input_paths:
+            document['file'] = f'Document {index}'
+            continue
         path_text = normalize(document['file']) if args.match == 'normalized' else document['file']
         if any((normalize(term) if args.match == 'normalized' else term) in path_text for term in terms):
             document['file'] = f'[redacted document {index}]'
@@ -237,11 +243,11 @@ def main(argv=None):
         for document, duration in zip(documents, durations):
             apply_profile(document, args.profile, duration)
     # Worker timings are internal observations. Explicit profiles expose them
-    # through inspection.stages; legacy schema 0.1 must retain its contract.
+    # through inspection.stages; report schema 0.2 retains the legacy shape.
     for document in documents:
         document.pop('stage_timings', None)
         document.pop('stage_observations', None)
-    report = {'schema_version': '0.2' if args.profile else '0.1', 'documents': documents,
+    report = {'schema_version': '0.3' if args.profile else '0.2', 'documents': documents,
               'policy': evaluate(documents, args.fail_on)}
     json_output = json.dumps(report, indent=2, ensure_ascii=False) + '\n'
     html_output = render_html(report) if args.html else None

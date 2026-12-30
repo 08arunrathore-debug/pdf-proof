@@ -115,7 +115,7 @@ not overall detection accuracy or human accessibility agreement.
 | F06 | Pinned real veraPDF rules, failures distinct from runner errors | One upstream fixture expectation unresolved; human checks excluded |
 | F07 | Verified reference-pattern mapping, swapped-order regression, approved/hash-bound baselines | Ambiguous tags/anchors explicit; human spoken-order review pending |
 | F08 | Observed stage reasons and declared workflow coverage | Full-scope checks remain incomplete |
-| F09 | Offline masked JSON/HTML with navigation | Other private path information may remain |
+| F09 | Offline masked JSON/HTML with navigation; anonymous document labels by default | `--include-input-paths` deliberately restores local paths; fingerprints remain present |
 | F10 | Independent modules, thresholds, 0/1/2 gates for native-text and machine-only scope | No general PDF safety or conformance gate |
 
 
