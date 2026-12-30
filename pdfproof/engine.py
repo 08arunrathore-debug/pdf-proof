@@ -147,7 +147,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                 stage_observations['object_fields'] = {
                     'status': 'failed' if object_fields_error or inventory_failed else 'partial' if representation_limited else 'completed',
                     'reason': object_fields_error or ('object_inventory_unresolved' if inventory_failed else 'unsupported_representations_remain' if representation_limited else 'selected_field_traversal_completed'),
-                    'scope': 'selected_reachable_string_fields_v2',
+                    'scope': 'selected_reachable_string_fields_v4',
                     'strings_inspected': sum(source_counts.values()),
                     'sources': source_counts,
                     'absence_verified': absence_verified,
@@ -162,6 +162,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
             contact_seconds = overlay_seconds = 0.0
             discovery = ContactDiscovery() if 'privacy' in checks and scope != 'native-text' else None
             page_coverage = []
+            page_object_inventory = []
             document = pdfium.PdfDocument(file)
             try:
                 for page_index in range(len(document)):
@@ -172,40 +173,62 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                         if 'privacy' in checks and any(unicodedata.bidirectional(char) in ('R', 'AL') for char in text):
                             page_coverage.append({'page': page_index + 1,
                                                   'reason': 'bidirectional_text_mapping_not_verified'})
-                        if not text.strip() or strict_native or 'privacy' in checks:
-                            image_detected = False
-                            form_detected = False
-                            text_mapping_unresolved = False
-                            object_inspection_unresolved = False
-                            form_depth_limit = False
-                            try:
-                                for obj_index, obj in enumerate(page.get_objects(max_depth=PAGE_OBJECT_MAX_DEPTH, textpage=text_page)):
-                                    if obj_index >= 10000:
-                                        raise ValueError('page object limit')
-                                    if obj.type == pdfium_raw.FPDF_PAGEOBJ_IMAGE:
-                                        image_detected = True
-                                    if obj.type == pdfium_raw.FPDF_PAGEOBJ_FORM:
-                                        form_detected = True
-                                        # PDFium's iterator silently stops descending at max_depth.
-                                        # An empty form at the boundary is fully inspected, but a
-                                        # populated one may hide images or other content.
-                                        if ('privacy' in checks and scope != 'native-text'
-                                                and obj.level == PAGE_OBJECT_MAX_DEPTH - 1):
-                                            child_count = pdfium_raw.FPDFFormObj_CountObjects(obj)
-                                            if child_count < 0:
-                                                raise ValueError('form object count unavailable')
-                                            form_depth_limit |= child_count > 0
-                                    if strict_native and obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
+                        image_detected = False
+                        form_detected = False
+                        text_mapping_unresolved = False
+                        object_inspection_unresolved = False
+                        form_depth_limit = False
+                        object_counts = {'text': 0, 'image': 0, 'form': 0,
+                                         'path': 0, 'shading': 0, 'other': 0}
+                        try:
+                            for obj_index, obj in enumerate(page.get_objects(max_depth=PAGE_OBJECT_MAX_DEPTH, textpage=text_page)):
+                                if obj_index >= 10000:
+                                    raise ValueError('page object limit')
+                                if obj.type == pdfium_raw.FPDF_PAGEOBJ_IMAGE:
+                                    image_detected = True
+                                    object_counts['image'] += 1
+                                elif obj.type == pdfium_raw.FPDF_PAGEOBJ_FORM:
+                                    form_detected = True
+                                    object_counts['form'] += 1
+                                    # PDFium's iterator silently stops descending at max_depth.
+                                    # An empty form at the boundary is fully inspected, but a
+                                    # populated one may hide images or other content.
+                                    if ('privacy' in checks and scope != 'native-text'
+                                            and obj.level == PAGE_OBJECT_MAX_DEPTH - 1):
+                                        child_count = pdfium_raw.FPDFFormObj_CountObjects(obj)
+                                        if child_count < 0:
+                                            raise ValueError('form object count unavailable')
+                                        form_depth_limit |= child_count > 0
+                                elif obj.type == pdfium_raw.FPDF_PAGEOBJ_TEXT:
+                                    object_counts['text'] += 1
+                                    if strict_native:
                                         try:
                                             obj_text = obj.extract()
                                             if not obj_text or '\ufffd' in obj_text or obj_text not in text:
                                                 text_mapping_unresolved = True
                                         except Exception:
                                             text_mapping_unresolved = True
-                            except Exception:
-                                if strict_native or 'privacy' not in checks:
-                                    raise
-                                object_inspection_unresolved = True
+                                elif obj.type == pdfium_raw.FPDF_PAGEOBJ_PATH:
+                                    object_counts['path'] += 1
+                                elif obj.type == pdfium_raw.FPDF_PAGEOBJ_SHADING:
+                                    object_counts['shading'] += 1
+                                else:
+                                    object_counts['other'] += 1
+                        except Exception:
+                            if strict_native:
+                                raise
+                            object_inspection_unresolved = True
+                        page_object_inventory.append({
+                            'page': page_index + 1,
+                            'status': 'failed' if object_inspection_unresolved else 'completed',
+                            'reason': 'page_object_inventory_unresolved' if object_inspection_unresolved else 'object_presence_counted',
+                            'native_text_present': bool(text.strip()),
+                            'object_counts': object_counts,
+                            'object_contents_inspected': False,
+                            'image_only_candidate': (None if object_inspection_unresolved else
+                                                     bool(image_detected and not text.strip())),
+                        })
+                        if not text.strip() or strict_native or 'privacy' in checks:
                             if strict_native and image_detected:
                                 page_coverage.append({'page': page_index + 1, 'reason': 'image_content_not_inspected'})
                             elif strict_native and form_detected:
@@ -265,6 +288,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                         page.close()
             finally:
                 document.close()
+            inventory['page_object_inventory'] = page_object_inventory
             stage_timings['native_text'] = max(0, perf_counter() - native_started - contact_seconds - overlay_seconds)
             if discovery is not None:
                 stage_timings['contact_discovery'] = contact_seconds
