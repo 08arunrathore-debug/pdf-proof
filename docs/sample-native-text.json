@@ -34,7 +34,8 @@
               "other": 0
             },
             "object_contents_inspected": false,
-            "image_only_candidate": false
+            "image_only_candidate": false,
+            "counts_complete": true
           }
         ]
       },

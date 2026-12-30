@@ -228,8 +228,8 @@ def render_html(report):
                          f'<dt>Embedded-file contents inspected</dt><dd>{text(inventory.get("embedded_file_contents_inspected", False))}</dd>')
             pages = inventory.get('page_object_inventory', [])
             if pages:
-                parts.append('<dt>Page object inventory</dt><dd><div class="table-scroll"><table class="object-inventory"><caption>Object presence only; content is not inspected here</caption><thead><tr>'
-                             '<th scope="col">Page</th><th scope="col">Native text</th><th scope="col">Text objects</th>'
+                parts.append('<dt>Page object inventory</dt><dd><div class="table-scroll"><table class="object-inventory"><caption>Object presence only; content is not inspected here. Incomplete counts are lower bounds.</caption><thead><tr>'
+                             '<th scope="col">Page</th><th scope="col">Inspection status</th><th scope="col">Reason</th><th scope="col">Native text</th><th scope="col">Text objects</th>'
                              '<th scope="col">Images</th><th scope="col">Forms</th><th scope="col">Paths</th>'
                              '<th scope="col">Shading</th><th scope="col">Other</th>'
                              '<th scope="col">Image-only candidate</th></tr></thead><tbody>')
@@ -238,6 +238,8 @@ def render_html(report):
                     candidate = ('Unknown' if record.get('image_only_candidate') is None else
                                  'Yes' if record['image_only_candidate'] else 'No')
                     parts.append(f'<tr><th scope="row">{text(record.get("page"))}</th>'
+                                 f'<td>{text(record.get("status", "unknown"))}</td>'
+                                 f'<td>{text(record.get("reason", "unavailable"))}</td>'
                                  f'<td>{text(record.get("native_text_present"))}</td>'
                                  f'<td>{text(count.get("text", "unknown"))}</td>'
                                  f'<td>{text(count.get("image", "unknown"))}</td>'

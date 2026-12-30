@@ -193,8 +193,7 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                                     # PDFium's iterator silently stops descending at max_depth.
                                     # An empty form at the boundary is fully inspected, but a
                                     # populated one may hide images or other content.
-                                    if ('privacy' in checks and scope != 'native-text'
-                                            and obj.level == PAGE_OBJECT_MAX_DEPTH - 1):
+                                    if obj.level == PAGE_OBJECT_MAX_DEPTH - 1:
                                         child_count = pdfium_raw.FPDFFormObj_CountObjects(obj)
                                         if child_count < 0:
                                             raise ValueError('form object count unavailable')
@@ -220,12 +219,15 @@ def _inventory(path, max_bytes, max_pages, checks, terms, match_mode, baseline, 
                             object_inspection_unresolved = True
                         page_object_inventory.append({
                             'page': page_index + 1,
-                            'status': 'failed' if object_inspection_unresolved else 'completed',
-                            'reason': 'page_object_inventory_unresolved' if object_inspection_unresolved else 'object_presence_counted',
+                            'status': ('failed' if object_inspection_unresolved else
+                                       'partial' if form_depth_limit else 'completed'),
+                            'reason': ('page_object_inventory_unresolved' if object_inspection_unresolved else
+                                       'page_form_depth_limit' if form_depth_limit else 'object_presence_counted'),
+                            'counts_complete': not (object_inspection_unresolved or form_depth_limit),
                             'native_text_present': bool(text.strip()),
                             'object_counts': object_counts,
                             'object_contents_inspected': False,
-                            'image_only_candidate': (None if object_inspection_unresolved else
+                            'image_only_candidate': (None if object_inspection_unresolved or form_depth_limit else
                                                      bool(image_detected and not text.strip())),
                         })
                         if not text.strip() or strict_native or 'privacy' in checks:

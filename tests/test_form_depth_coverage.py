@@ -47,7 +47,8 @@ def run_check(tmp_path, *, checks='privacy,accessibility', **fixture):
     terms.write_text(TERM, encoding='utf-8')
     output, html = tmp_path / 'report.json', tmp_path / 'report.html'
     result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path),
-                             '--checks', checks, '--terms', str(terms),
+                             '--checks', checks,
+                             *(['--terms', str(terms)] if 'privacy' in checks else []),
                              '--out', str(output), '--html', str(html)], capture_output=True)
     assert result.returncode == 2
     raw_json, raw_html = output.read_text(), html.read_text()
@@ -74,6 +75,9 @@ def test_boundary_does_not_flag_fully_inspected_forms(tmp_path, levels, content,
     reasons = [entry['reason'] for entry in doc['page_coverage']]
     assert 'page_form_depth_limit' not in reasons
     assert reasons == ([reason] if reason else [])
+    inventory = doc['inventory']['page_object_inventory'][0]
+    assert inventory['status'] == 'completed'
+    assert inventory['counts_complete'] is True
 
 
 def test_depth_limit_reported_even_after_visible_image(tmp_path):
@@ -86,3 +90,34 @@ def test_depth_limit_without_native_text_is_explicit(tmp_path):
     doc, _ = run_check(tmp_path, levels=15, page_text=False)
     assert 'page_form_depth_limit' in {entry['reason'] for entry in doc['page_coverage']}
     assert doc['coverage']['privacy']['stages']['native_text']['status'] == 'partial'
+
+
+@pytest.mark.parametrize('checks', ['privacy', 'accessibility', 'privacy,accessibility'])
+@pytest.mark.parametrize('page_text', [True, False])
+def test_inventory_depth_limit_is_explicit_for_every_module(tmp_path, checks, page_text):
+    doc, html = run_check(tmp_path, levels=15, checks=checks, page_text=page_text)
+    inventory = doc['inventory']['page_object_inventory'][0]
+    assert inventory['status'] == 'partial'
+    assert inventory['reason'] == 'page_form_depth_limit'
+    assert inventory['counts_complete'] is False
+    assert inventory['object_counts']['image'] == 0
+    assert inventory['image_only_candidate'] is None
+    assert '<th scope="col">Inspection status</th>' in html
+    assert 'page_form_depth_limit' in html
+    assert 'Incomplete counts are lower bounds.' in html
+
+
+def test_native_text_scope_inventory_still_detects_depth_limit(tmp_path):
+    path = tmp_path / 'input.pdf'
+    make_nested_pdf(path, levels=15)
+    output = tmp_path / 'report.json'
+    terms = tmp_path / 'terms.txt'
+    terms.write_text(TERM, encoding='utf-8')
+    result = subprocess.run([sys.executable, '-m', 'pdfproof.cli', 'check', str(path),
+                             '--checks', 'privacy', '--scope', 'native-text', '--terms', str(terms),
+                             '--out', str(output)], capture_output=True)
+    assert result.returncode == 2
+    inventory = json.loads(output.read_text())['documents'][0]['inventory']['page_object_inventory'][0]
+    assert inventory['status'] == 'partial'
+    assert inventory['counts_complete'] is False
+    assert inventory['image_only_candidate'] is None

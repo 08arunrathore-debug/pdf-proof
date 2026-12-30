@@ -113,6 +113,7 @@ def test_page_object_failure_preserves_native_text_findings(tmp_path, monkeypatc
     assert result['page_coverage'] == [{'page': 1, 'reason': 'page_object_inspection_unresolved'}]
     page_inventory = result['inventory']['page_object_inventory'][0]
     assert page_inventory['status'] == 'failed'
+    assert page_inventory['counts_complete'] is False
     assert page_inventory['reason'] == 'page_object_inventory_unresolved'
     assert page_inventory['image_only_candidate'] is None
     assert any(f['source'] == 'page_text' and f['result_type'] == 'confirmed_match'
