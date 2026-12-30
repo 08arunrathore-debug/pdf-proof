@@ -145,7 +145,7 @@ by successfully extracting a tagged sequence.
 | --- | --- |
 | F01 | File and batch scans preserve input hashes; malformed files and resource-limit cases remain explicit. |
 | F02 | Native text, selected reachable fields and optional rendered-page OCR; not every object representation or recoverable historical byte. |
-| F03 | Selected later opaque path/rectangle overlap observations; no general pixel-based proof of obscuration or removal. |
+| F03 | Selected later opaque path and image overlap observations; no general pixel-based proof of obscuration or removal. |
 | F04 | Native-text email/phone discovery and masked counts; heuristic review items. |
 | F05 | Selected object inventories distinguish presence from inspected fields; embedded payloads and prior revisions excluded. |
 | F06 | Pinned real PDF/UA-1 machine validation; separate from human conformance review. |

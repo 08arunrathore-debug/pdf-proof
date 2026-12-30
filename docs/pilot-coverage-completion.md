@@ -7,7 +7,7 @@ representation is supported or that a human pilot has occurred.
 
 | Area | Supported behavior | Deliberate limit |
 | --- | --- | --- |
-| Overlay assessment | Four local render states compare glyph contribution with/without a later opaque path and with/without the overlapping preceding text. Reports contain reference/suppressed glyph-pixel counts and suppression fraction. | Review evidence at bounded resolution, not proof of safe redaction. Images, patterns, every transparency interaction and arbitrary malformed PDFs are not covered. |
+| Overlay assessment | Four local render states compare glyph contribution with/without a later opaque path or image and with/without overlapping preceding text. Reports contain reference/suppressed glyph-pixel counts and suppression fraction. Transparent images do not report suppression. | Review evidence at bounded resolution, not proof of safe redaction. Patterns, complex transparency and arbitrary malformed PDFs are not covered. |
 | Nested locations | Parent Form transforms map text/path bounds into page coordinates, including rotation. Nested overlays use the same renderer. Clipped text still gets no misleading visible box. | Eight levels, 10,000 objects, 20 render candidates per page, 1,200-pixel overlay maximum dimension. Limits fail closed. |
 | Reading order | URI/named GoTo Link OBJR, parent-MCID forms, single-anchor replacement wrappers, artifact exclusion, and typed text/image/vector blocks are resolved for the observed reference patterns. Link mapping requires unique page membership and an indirect object. | Other action types, ambiguous replacement spans/links and unsupported tag structures remain explicitly unresolved. Reading-order parsing allows 1,000,000 operators, 10,000 nodes and depth 64, under the existing worker timeout. |
 | Privacy fields | Catalog, page and invoked Form XObject XMP metadata are inspected with the existing XML/traversal guards. | Embedded payloads and prior revisions stay outside the initial scope. |
@@ -60,7 +60,8 @@ against 52 English and 33 Hindi reference characters; preserve case/punctuation.
 These tiny fixtures do not measure real-world precision or document diversity.
 The contact controls contain six positives and six negatives. The overlay controls
 include text-before/after-path, color/alpha, curves, clipped/non-contributing
-paths and transformed forms at all four rotations. Counts are fixture-scoped.
+paths, opaque/transparent image overlays and transformed forms at all four
+rotations. Counts are fixture-scoped.
 
 ## Verified results
 
@@ -109,7 +110,7 @@ not overall detection accuracy or human accessibility agreement.
 | --- | --- | --- |
 | F01 | Read-only single/batch scans, hash checks, malformed-file continuation | Bounded input/worker limits |
 | F02 | Exact/normalized native and selected object-field matches, masked evidence, verified locations | Other representations, unlocatable text; OCR review can miss content |
-| F03 | Bounded rendered glyph suppression under later opaque paths | Review only; images, patterns and arbitrary blend effects |
+| F03 | Bounded rendered glyph suppression under later opaque paths and image objects | Review only; patterns, complex transparency and arbitrary blend effects remain incomplete |
 | F04 | Native-text email/phone discovery with repeated-value groups | Heuristic international formats; no whole-document precision claim |
 | F05 | Selected attachment/link/bookmark references and image/native-text inventory | Payloads/prior revisions excluded; image presence is not scan certainty |
 | F06 | Pinned real veraPDF rules, failures distinct from runner errors | One upstream fixture expectation unresolved; human checks excluded |

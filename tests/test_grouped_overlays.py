@@ -94,7 +94,7 @@ def test_group_before_text_and_shape_limit(tmp_path, count):
         bounds = exact_locations(page, text, SECRET, 1)
         finding = [{'source':'page_text','match_mode':'exact','term_index':1,'bounds':bounds}]
         if count == 65:
-            with pytest.raises(RuntimeError, match='overlay shape limit'):
+            with pytest.raises(RuntimeError, match='overlay object limit'):
                 observe(page, finding, 1)
         else:
             assert observe(page, finding, 1) == []
