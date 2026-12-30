@@ -23,11 +23,16 @@ def xfa_pdf(path, *, malformed=False):
                  f'private="{TERM}"><value>{TERM}</value></record></xfa:data></xfa:datasets>').encode())
         template = pdf.make_stream(
             b'<template><field name="control" /></template>')
+        xdp_open = pdf.make_stream(
+            b'<?xml version="1.0"?><xdp:xdp xmlns:xdp="urn:xdp">')
+        xdp_close = pdf.make_stream(b'</xdp:xdp>')
         pdf.Root.AcroForm = pikepdf.Dictionary(
             Fields=pikepdf.Array(),
             XFA=pikepdf.Array([
+                pikepdf.String('xdp:xdp'), xdp_open,
                 pikepdf.String('template'), template,
                 pikepdf.String('datasets'), packet,
+                pikepdf.String('</xdp:xdp>'), xdp_close,
             ]))
         pdf.save(path)
 

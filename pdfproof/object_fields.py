@@ -680,7 +680,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
         representation(form, 'xfa_forms', None, 'partial',
                        'xfa_dynamic_rendering_not_evaluated', content=True, metadata=True)
 
-        def packet_values(packet, depth=0):
+        def packet_values(packet, packet_name, depth=0):
             nonlocal nodes
             tick(depth)
             if isinstance(packet, pikepdf.Stream):
@@ -692,7 +692,17 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
                     return
             else:
                 raise ValueError('unsupported XFA packet representation')
-            root = safe_xml(data)
+            try:
+                root = safe_xml(data)
+            except ET.ParseError:
+                label = str(packet_name).strip().lstrip('<').removeprefix('/')
+                fragment = data.lstrip()
+                if label.startswith('xdp:xdp') and fragment.startswith(b'<?xml') and b'<xdp:xdp' in fragment and b'</xdp:xdp' not in fragment:
+                    root = safe_xml(data + b'</xdp:xdp>')
+                elif label.startswith('xdp:xdp') and fragment.startswith(b'</xdp:xdp'):
+                    root = safe_xml(b'<xdp:xdp xmlns:xdp="urn:pdfproof:xdp">' + data)
+                else:
+                    raise
             for element in root.iter():
                 nodes += 1
                 if nodes > max_nodes:
@@ -708,7 +718,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
                                              ''.join(element.itertext()))
 
         if isinstance(xfa, (pikepdf.Stream, pikepdf.String)):
-            yield from packet_values(xfa)
+            yield from packet_values(xfa, '')
             return
         if not isinstance(xfa, pikepdf.Array) or len(xfa) % 2:
             raise ValueError('unsupported XFA packet list')
@@ -717,7 +727,7 @@ def object_strings(pdf, *, max_nodes=10000, max_depth=64, on_error=None,
             if not isinstance(name, pikepdf.String):
                 raise ValueError('unsupported XFA packet name')
             yield from located_value(form, 'xfa_packet_name', None, str(name))
-            yield from packet_values(packet)
+            yield from packet_values(packet, str(name))
 
     def form_metadata():
         visited.clear()

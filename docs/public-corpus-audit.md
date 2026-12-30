@@ -144,7 +144,7 @@ by successfully extracting a tagged sequence.
 | Requirement | Supported behavior and limit |
 | --- | --- |
 | F01 | File and batch scans preserve input hashes; malformed files and resource-limit cases remain explicit. |
-| F02 | Native text, selected reachable fields and optional rendered-page OCR; not every object representation or recoverable historical byte. |
+| F02 | Native text, selected reachable fields (including static XFA packets) and optional rendered-page OCR; not every object representation or recoverable historical byte. |
 | F03 | Selected later opaque path and image overlap observations; no general pixel-based proof of obscuration or removal. |
 | F04 | Native-text email/phone discovery and masked counts; heuristic review items. |
 | F05 | Selected object inventories distinguish presence from inspected fields; embedded payloads and prior revisions excluded. |
@@ -160,6 +160,17 @@ those tasks.
 
 
 ## Focused real-document observations
+
+### XFA packet extraction
+
+The installed source-lock entry
+`PDF_UA-1/7.15 XFA/7.15-t01-fail-a.pdf` (SHA-256
+`4cdf951278ccd783d94be0dfb36d3794946fdb271f3974dea696ac16c1128521`) was
+checked with a synthetic absent-term control. The CLI parsed 267 static packet
+strings and retained object-field coverage as partial with exit 2 because XFA
+scripts and dynamic layout are not evaluated. No term was expected in this
+public fixture; this verifies packet parsing and honest coverage, not leak recall
+or completeness for arbitrary XFA.
 
 | Input | Installed CLI observation |
 | --- | --- |
